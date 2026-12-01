@@ -38,6 +38,24 @@ It does not access USB, ADB, driver installation, or the mail client. Without
 `--demo`, the application uses production device services and refuses to continue
 when required approved configuration is missing.
 
+## Windows continuous integration
+
+[Windows Build](.github/workflows/windows-build.yml) runs on pushes, pull requests,
+and manual dispatch from the GitHub Actions tab. It uses Windows Server 2022,
+MSVC x64, Qt 6.8.3 and vcpkg pinned to the 2025.06.13 source revision. Native
+packages and Qt downloads are cached; action implementations are pinned to commits.
+
+The job configures and builds the existing Windows CMake preset, runs all CTest
+suites, stages runtime dependencies with `installer/deploy.ps1`, and smoke-tests
+the staged demo with development dependency directories removed from PATH.
+Download `Samo-Customer-Tools-Windows-x64-Development` from the completed run's
+artifacts, extract it, and launch `samo-customer-tools.exe --demo`. Build and test
+diagnostics are uploaded even when a later step fails. Artifacts are retained
+for 14 days. No signing secrets or production hardware artifacts are required.
+
+CI outputs a development package. Physical USB, signed-driver/UAC, mail-client,
+and clean-machine production qualification still follow the release checklist.
+
 ## Development host validation
 
 Linux/macOS are development and test hosts only, not supported product platforms.
