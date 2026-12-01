@@ -1,0 +1,366 @@
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QTemporaryDir>
+#include <QtTest/QSignalSpy>
+#include <QtTest/QtTest>
+
+#include "archive/ArchiveManager.h"
+#include "core/ApplicationController.h"
+#include "core/ConfigManager.h"
+#include "email/EmailManager.h"
+
+class SamoTest : public QObject
+{
+    Q_OBJECT
+private slots:
+
+    void safePaths()
+    {
+        QVERIFY(ConfigManager::safeRelativePath(QStringLiteral("device/version")));
+        for (const auto& p :
+             {QStringLiteral("../secret"), QStringLiteral("/etc/passwd"), QStringLiteral("C:/a"),
+              QStringLiteral("a/../b"), QStringLiteral("a\\b"), QStringLiteral(""), QStringLiteral("a:stream"),
+              QStringLiteral("CON"), QStringLiteral("a/COM1.txt"), QStringLiteral("a/trailing.")}) {
+            QVERIFY2(!ConfigManager::safeRelativePath(p), qPrintable(p));
+        }
+    }
+
+    void identity()
+    {
+        auto info = DeviceInfo::parseVersion(
+            QStringLiteral("PRODUCTNAME=SAMO\nPRODUCTBRAND=ACSL\nBUILDNAME=build-12\nSDK_VERSION=1.6.2\n"));
+        QCOMPARE(info.product, QStringLiteral("SAMO"));
+        QCOMPARE(info.firmware, QStringLiteral("1.6.2"));
+        QCOMPARE(info.build, QStringLiteral("build-12"));
+        QVERIFY(DeviceInfo::parseVersion(QStringLiteral("PRODUCTNAME=OTHER\n")).product != QStringLiteral("SAMO"));
+    }
+
+    void configFailClosed()
+    {
+        ConfigManager config;
+        QVERIFY(config.load(QStringLiteral(SAMO_SOURCE_DIR "/config")));
+        QVERIFY(!config.productionReady());
+        QVERIFY(!config.logsApproved());
+        QVERIFY(config.supportRecipient().isEmpty());
+        QVERIFY(!ConfigManager::allowedCommand({QStringLiteral("reboot")}));
+        QVERIFY(!ConfigManager::allowedCommand({QStringLiteral("dmesg; reboot")}));
+        QVERIFY(ConfigManager::allowedCommand({QStringLiteral("systemctl"), QStringLiteral("--failed")}));
+    }
+
+    void adbTransportAndCancellation();
+    void switchingDeviceClearsRetry();
+    void archiveExport();
+    void deferredUsbRecovery();
+    void reservedMetadataPaths();
+    void invalidConfigurationCannotRetry();
+    void windowsUsbCorrelation();
+    void collectionOutcomes();
+    void demoDisconnectRetry();
+    void archiveRoundTrip();
+    void archiveRejectsSymlinks();
+    void demoWorkflow();
+
+    void emailValidation()
+    {
+        QVERIFY(EmailManager::validEmail(QStringLiteral("person+tag@example.com")));
+        QVERIFY(!EmailManager::validEmail(QStringLiteral("bad\n@example.com")));
+        QVERIFY(!EmailManager::validEmail(QStringLiteral("no-at")));
+    }
+};
+
+void SamoTest::adbTransportAndCancellation()
+{
+    const auto executable = QCoreApplication::applicationDirPath() + QStringLiteral("/samo-fake-adb")
+#ifdef Q_OS_WIN
+                            + QStringLiteral(".exe")
+#endif
+        ;
+    AdbManager adb(nullptr, executable);
+    QSignalSpy spy(&adb, &AdbManager::finished);
+    QVERIFY(adb.listDevices());
+    QTRY_COMPARE(spy.size(), 1);
+    QVERIFY(spy.at(0).at(1).toBool());
+    QCOMPARE(AdbManager::usbSerials(spy.at(0).at(2).toByteArray()), QStringList{QStringLiteral("REAL001")});
+    QVERIFY(adb.verifyDevice(QStringLiteral("REAL001")));
+    QTRY_COMPARE(spy.size(), 2);
+    QCOMPARE(DeviceInfo::parseVersion(QString::fromUtf8(spy.at(1).at(2).toByteArray())).product,
+             QStringLiteral("SAMO"));
+    QVERIFY(!adb.executeShell(QStringLiteral("REAL001"), {QStringLiteral("reboot")}, 100));
+    QVERIFY(adb.executeShell(QStringLiteral("REAL001"), {QStringLiteral("dmesg")}, 80));
+    QTRY_COMPARE(spy.size(), 3);
+    QVERIFY(!spy.at(2).at(1).toBool());
+    QVERIFY(!adb.busy());
+    // Completion must mean the process is stopped so an immediate retry is possible.
+    QVERIFY(adb.executeShell(QStringLiteral("REAL001"), {QStringLiteral("dmesg")}, 10000));
+    adb.cancel();
+    QTRY_COMPARE(spy.size(), 4);
+    QVERIFY(!spy.at(3).at(1).toBool());
+    QVERIFY(adb.listDevices());
+    QTRY_COMPARE(spy.size(), 5);
+    QVERIFY(spy.at(4).at(1).toBool());
+}
+
+void SamoTest::switchingDeviceClearsRetry()
+{
+    QTemporaryDir output;
+    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    controller.setDemoConnected(true);
+    controller.next();
+    controller.collectLogs();
+    controller.cancel();
+    controller.back();
+    QVERIFY(!controller._retrySerial.isEmpty());
+    controller._onDevices({QVariantMap{{QStringLiteral("id"), QStringLiteral("device-b")},
+                                       {QStringLiteral("serial"), QStringLiteral("DEVICE-B")}}});
+    QVERIFY(controller._retrySerial.isEmpty());
+    QCOMPARE(controller._device.serial, QStringLiteral("DEVICE-B"));
+}
+
+void SamoTest::archiveExport()
+{
+    QTemporaryDir root;
+    QDir().mkpath(root.filePath(QStringLiteral("workspace")));
+    QFile data(root.filePath(QStringLiteral("workspace/diagnostic.txt")));
+    QVERIFY(data.open(QIODevice::WriteOnly));
+    data.write("diagnostic");
+    data.close();
+    ArchiveManager manager;
+    QSignalSpy spy(&manager, &ArchiveManager::finished);
+    manager.createArchive(root.filePath(QStringLiteral("workspace")), root.filePath(QStringLiteral("source.zip")));
+    QTRY_COMPARE(spy.size(), 1);
+    QVERIFY(spy.at(0).at(0).toBool());
+    manager.copyArchive(root.filePath(QStringLiteral("source.zip")), root.filePath(QStringLiteral("export.zip")));
+    QTRY_COMPARE(spy.size(), 2);
+    QVERIFY(spy.at(1).at(0).toBool());
+    QVERIFY(ArchiveManager::verifyArchive(root.filePath(QStringLiteral("export.zip"))));
+    manager.copyArchive(root.filePath(QStringLiteral("missing.zip")), root.filePath(QStringLiteral("export.zip")));
+    QTRY_COMPARE(spy.size(), 3);
+    QVERIFY(!spy.at(2).at(0).toBool());
+    QVERIFY(ArchiveManager::verifyArchive(root.filePath(QStringLiteral("export.zip"))));
+}
+
+void SamoTest::deferredUsbRecovery()
+{
+    QTemporaryDir output;
+    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    controller.setDemoConnected(true);
+    const auto candidates = controller.devices();
+    controller._busy = true;
+    controller._collectionState = QStringLiteral("Archiving");
+    controller._onDevices({});
+    controller._onDevices(candidates);
+    controller._busy = false;
+    controller._recoverUsb();
+    QCOMPARE(controller._device.serial, QStringLiteral("DEMO-SAMO-001"));
+    QVERIFY(!controller._usbRefreshPending);
+}
+
+void SamoTest::reservedMetadataPaths()
+{
+    QTemporaryDir directory;
+    for (const auto& name : {QStringLiteral("devices.json"), QStringLiteral("support.json")}) {
+        QVERIFY(QFile::copy(QStringLiteral(SAMO_SOURCE_DIR "/config/") + name, directory.filePath(name)));
+    }
+    QFile source(QStringLiteral(SAMO_SOURCE_DIR "/config/logs.json"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto original = QJsonDocument::fromJson(source.readAll()).object();
+    for (const auto& path : {QStringLiteral("MANIFEST.JSON"), QStringLiteral("Tool/collection.log"),
+                             QStringLiteral("tool"), QStringLiteral("manifest.json/entry")}) {
+        auto object = original;
+        auto items = object.value(QStringLiteral("items")).toArray();
+        auto item = items.first().toObject();
+        item.insert(QStringLiteral("local"), path);
+        items.replace(0, item);
+        object.insert(QStringLiteral("items"), items);
+        QFile target(directory.filePath(QStringLiteral("logs.json")));
+        QVERIFY(target.open(QIODevice::WriteOnly));
+        target.write(QJsonDocument(object).toJson());
+        target.close();
+        ConfigManager config;
+        QVERIFY2(!config.load(directory.path()), qPrintable(path));
+        QVERIFY(config.items().isEmpty());
+        QVERIFY(!config.isValid());
+    }
+}
+
+void SamoTest::invalidConfigurationCannotRetry()
+{
+    QTemporaryDir directory;
+    ApplicationController controller(true, directory.path(), directory.path());
+    controller.start();
+    QCOMPARE(controller.deviceState(), QStringLiteral("Error"));
+    controller.retry();
+    controller.setDemoConnected(true);
+    controller.next();
+    controller.collectLogs();
+    QVERIFY(!controller.canNext());
+    QCOMPARE(controller.page(), 0);
+    QVERIFY(!controller.busy());
+}
+
+void SamoTest::windowsUsbCorrelation()
+{
+    QVERIFY(AdbManager::matchesUsbTransport(QStringLiteral("REAL001 device product:SAMO transport_id:1"),
+                                            QStringLiteral("REAL001"), true));
+    QVERIFY(!AdbManager::matchesUsbTransport(QStringLiteral("REAL001 device product:SAMO transport_id:1"),
+                                             QStringLiteral("REAL001"), false));
+    QVERIFY(!AdbManager::matchesUsbTransport(QStringLiteral("192.168.1.2:5555 device product:SAMO"),
+                                             QStringLiteral("192.168.1.2:5555"), true));
+    QVERIFY(!AdbManager::matchesUsbTransport(QStringLiteral("emulator-5554 device product:SAMO"),
+                                             QStringLiteral("emulator-5554"), true));
+    QVERIFY(AdbManager::matchesUsbTransport(QStringLiteral("REAL001 device usb:1-2 product:SAMO"),
+                                            QStringLiteral("REAL001"), false));
+}
+
+void SamoTest::collectionOutcomes()
+{
+    QTemporaryDir configDir;
+    for (const auto& name : {QStringLiteral("devices.json"), QStringLiteral("support.json")}) {
+        QVERIFY(QFile::copy(QStringLiteral(SAMO_SOURCE_DIR "/config/") + name, configDir.filePath(name)));
+    }
+    QFile profile(QStringLiteral(SAMO_SOURCE_DIR "/config/logs.json"));
+    QVERIFY(profile.open(QIODevice::ReadOnly));
+    auto json = QJsonDocument::fromJson(profile.readAll()).object();
+    json.insert(QStringLiteral("approved"), true);
+    QFile logs(configDir.filePath(QStringLiteral("logs.json")));
+    QVERIFY(logs.open(QIODevice::WriteOnly));
+    logs.write(QJsonDocument(json).toJson());
+    logs.close();
+    ConfigManager config;
+    QVERIFY(config.load(configDir.path()));
+    const auto executable = QCoreApplication::applicationDirPath() + QStringLiteral("/samo-fake-adb")
+#ifdef Q_OS_WIN
+                            + QStringLiteral(".exe")
+#endif
+        ;
+    LogCollector collector(nullptr, executable);
+    QSignalSpy spy(&collector, &LogCollector::finished);
+    DeviceInfo device;
+    device.serial = QStringLiteral("COLLECT");
+    device.product = QStringLiteral("SAMO");
+    collector.start(device, config, false);
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 10000);
+    QVERIFY(spy.at(0).at(0).toBool());
+    QVERIFY(spy.at(0).at(1).toBool());
+    QFile manifest(QDir(collector.workspace()).filePath(QStringLiteral("manifest.json")));
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    const auto document = QJsonDocument::fromJson(manifest.readAll()).object();
+    manifest.close();
+    QCOMPARE(document.value(QStringLiteral("serial")).toString(), device.serial);
+    QCOMPARE(document.value(QStringLiteral("completionStatus")).toString(), QStringLiteral("CompletedWithWarnings"));
+    QCOMPARE(document.value(QStringLiteral("items")).toArray().size(), config.items().size());
+    QVERIFY(!document.value(QStringLiteral("demo")).toBool());
+    device.serial = QStringLiteral("REQUIRED-FAIL");
+    collector.start(device, config, false);
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 2, 10000);
+    QVERIFY(!spy.at(1).at(0).toBool());
+    QVERIFY(collector.workspace().isEmpty());
+}
+
+void SamoTest::demoDisconnectRetry()
+{
+    QTemporaryDir output;
+    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    controller.start();
+    QTRY_VERIFY(controller.canNext());
+    controller.next();
+    controller.collectLogs();
+    controller.setDemoConnected(false);
+    QTRY_VERIFY(!controller.busy());
+    QCOMPARE(controller.collectionState(), QStringLiteral("Failed"));
+    QVERIFY(!controller.canNext());
+    controller.setDemoConnected(true);
+    controller.retry();
+    QTRY_VERIFY_WITH_TIMEOUT(controller.canNext(), 10000);
+    const auto firstArchive = controller.archivePath();
+    controller.setDemoConnected(false);
+    QVERIFY(controller.canNext());
+    QCOMPARE(controller.serial(), QStringLiteral("DEMO-SAMO-001"));
+    controller.next();
+    QCOMPARE(controller.page(), 2);
+    controller.back();
+    controller.setDemoConnected(true);
+    controller.collectLogs();
+    QVERIFY(!controller.hasArchive());
+    QTRY_VERIFY_WITH_TIMEOUT(controller.canNext(), 10000);
+    QVERIFY(controller.archivePath() != firstArchive);
+    QVERIFY(QFile::exists(firstArchive));
+}
+
+void SamoTest::archiveRoundTrip()
+{
+    QTemporaryDir root;
+    QDir().mkpath(root.filePath(QStringLiteral("workspace/device")));
+    QFile file(root.filePath(QStringLiteral("workspace/device/\u7248\u672c.txt")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("diagnostics");
+    file.close();
+    ArchiveManager manager;
+    QSignalSpy spy(&manager, &ArchiveManager::finished);
+    manager.createArchive(root.filePath(QStringLiteral("workspace")),
+                          root.filePath(QStringLiteral("\u65e5\u5fd7.zip")));
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 10000);
+    QVERIFY2(spy.at(0).at(0).toBool(), qPrintable(spy.at(0).at(2).toString()));
+    QVERIFY(ArchiveManager::verifyArchive(root.filePath(QStringLiteral("\u65e5\u5fd7.zip"))));
+    manager.createArchive(root.filePath(QStringLiteral("workspace")),
+                          root.filePath(QStringLiteral("\u65e5\u5fd7.zip")));
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 2, 10000);
+    QVERIFY(!spy.at(1).at(0).toBool());  // Never replace an existing archive.
+    QFile corrupt(root.filePath(QStringLiteral("broken.zip")));
+    QVERIFY(corrupt.open(QIODevice::WriteOnly));
+    corrupt.write("broken");
+    corrupt.close();
+    QVERIFY(!ArchiveManager::verifyArchive(corrupt.fileName()));
+}
+
+void SamoTest::archiveRejectsSymlinks()
+{
+#ifndef Q_OS_WIN
+    QTemporaryDir root;
+    QDir().mkpath(root.filePath(QStringLiteral("workspace")));
+    QVERIFY(QFile::link(QStringLiteral("/etc/passwd"), root.filePath(QStringLiteral("workspace/link"))));
+    ArchiveManager manager;
+    QSignalSpy spy(&manager, &ArchiveManager::finished);
+    manager.createArchive(root.filePath(QStringLiteral("workspace")), root.filePath(QStringLiteral("unsafe.zip")));
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 10000);
+    QVERIFY(!spy.at(0).at(0).toBool());
+#endif
+}
+
+void SamoTest::demoWorkflow()
+{
+    QTemporaryDir output;
+    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    QCOMPARE(controller.page(), 0);
+    QVERIFY(!controller.canNext());
+    controller.next();
+    QCOMPARE(controller.page(), 0);
+    controller.start();
+    QTRY_VERIFY(controller.canNext());
+    controller.next();
+    QCOMPARE(controller.page(), 1);
+    QVERIFY(!controller.canNext());
+    controller.collectLogs();
+    QTRY_VERIFY_WITH_TIMEOUT(controller.canNext(), 10000);
+    QVERIFY(QFile::exists(controller.archivePath()));
+    controller.next();
+    QCOMPARE(controller.page(), 2);
+    controller.setDemoConnected(false);
+    QVERIFY(QFile::exists(controller.archivePath()));
+    controller.setCustomerEmail(QStringLiteral("test@example.com"));
+    controller.createEmailDraft();
+    QCOMPARE(controller.emailState(), QStringLiteral("ManualRequired"));
+    controller.back();
+    controller.back();
+    controller.setDemoConnected(true);
+    QTRY_VERIFY(controller.canNext());
+    controller.next();
+    controller.collectLogs();
+    controller.cancel();
+    QVERIFY(!controller.busy());
+    QCOMPARE(controller.collectionState(), QStringLiteral("Cancelled"));
+    QTest::qWait(150);
+    QVERIFY(!controller.canNext());
+}
+QTEST_MAIN(SamoTest)
+#include "tst_samo.moc"

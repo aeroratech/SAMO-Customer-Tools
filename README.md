@@ -1,0 +1,140 @@
+# SAMO Customer Tools
+
+Qt 6 / QML / C++17 desktop implementation of the [coding plan](docs/requirement/PRD.md),
+built with CMake for Windows 10/11 x64. The English workflow is
+**Connect → Collect Logs → Support**.
+
+Read [AGENTS.md](AGENTS.md) and the local [coding style guide](CODING_STYLE.md)
+before changing code. This project follows the Samo Customer Tools conventions
+with the project-specific adaptations documented in AGENTS.md.
+
+## Windows build and launch
+
+Install CMake 3.21 or newer, Ninja, Visual Studio 2022 MSVC x64 tools, the Windows SDK,
+and a matching MSVC x64 Qt 6 SDK (minimum 6.2, including Qt Quick and Controls).
+Install dependencies with vcpkg:
+
+```powershell
+vcpkg install libzip:x64-windows libusb:x64-windows zlib:x64-windows
+```
+
+From an **x64 Native Tools Command Prompt / Developer PowerShell**:
+
+```powershell
+$env:QT_ROOT = "C:/Qt/<verified-version>/msvc2022_64"
+$env:VCPKG_ROOT = "C:/dev/vcpkg"
+cmake --preset windows-msvc-release
+cmake --build --preset windows-msvc-release
+ctest --preset windows-msvc-release
+./build/windows-release/samo-customer-tools.exe --demo
+```
+
+Replace paths and versions with your installed SDK. Record and lock the verified
+versions before release. Qt Creator can open `CMakeLists.txt` directly; select an
+MSVC x64 kit and configure the vcpkg toolchain.
+
+`--demo` displays a development banner and uses synthetic devices and diagnostics.
+It does not access USB, ADB, driver installation, or the mail client. Without
+`--demo`, the application uses production device services and refuses to continue
+when required approved configuration is missing.
+
+## Development host validation
+
+Linux/macOS are development and test hosts only, not supported product platforms.
+Install Qt 6 development packages, the QML Quick/Controls/Layouts/Window/Templates/
+WorkerScript modules, and libzip, libusb and zlib development packages:
+
+```sh
+cmake --preset host-development
+cmake --build --preset host-development
+ctest --preset host-development
+./build/host-development/samo-customer-tools --demo
+```
+
+For headless tests, set `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software`.
+`--smoke-test` checks QML startup; `--demo --smoke-workflow --smoke-test` exercises
+all three pages. `--screenshot <file.png>` saves a screenshot and exits on hosts
+that support window capture, such as an Xvfb X11 session.
+
+## Implementation
+
+- `qml/`: three pages, device selection, the left-rear vertical USB schematic,
+  instructional animation, reduced motion, progress, cancellation/retry, support
+  form, and confirmation dialogs. QML never executes commands or writes files.
+- `src/core/`: state/navigation guards, JSON validation, identity parsing and
+  archive metadata. Properties and signals connect the controller to QML.
+- `src/usb/`: Windows SetupAPI/Configuration Manager detection of the target ADB
+  interface, device notifications and a two-second polling fallback; supplementary
+  libusb enumeration. Ambiguous USB serial mappings are rejected.
+- `src/adb/`: absolute bundled executable path, serial-specific argument lists,
+  asynchronous processes, output limits, timeouts and cancellation. No network
+  transport or termination of other tools' ADB servers.
+- `src/driver/`: approved package hashes, interface matching, catalog trust,
+  worker-thread UAC/PnPUtil invocation and device rechecking. UVC and the USB
+  composite parent driver must remain intact.
+- `src/logs/`: read-only command/path allowlists, unique temporary workspaces,
+  storage/size checks, per-item outcomes and a manifest.
+- `src/archive/`: worker-thread libzip compression, full entry reads and size/CRC
+  verification, safe relative paths, symlink rejection, same-filesystem publication,
+  and no replacement of existing archives.
+- `src/email/`: Unicode Simple MAPI compose with the ZIP attachment, separate
+  support/customer addresses, cancellation, size warnings and manual fallback.
+  No automatic sending or uploading.
+
+Archives default to `Documents/SAMO Customer Tools/Logs/`. Failed/cancelled
+collections remove partial temporary payloads. Completed ZIPs survive disconnect,
+mail failure and application exit. The application log is stored in Qt's
+`AppLocalDataLocation`, rotates at 1 MiB, and retains one previous file. Raw ADB
+payloads are not written to the application log.
+
+## Production inputs
+
+ADB binaries, signed drivers and an official support address are intentionally
+absent. Default JSON values are provisional and production behavior is disabled.
+
+1. Confirm production VID/PID, the ADB interface number and USB/ADB serial mapping.
+   Update `config/devices.json` and set `productionConfirmed` to `true`. The tool
+   still verifies device product and brand after matching USB identifiers.
+2. Supply the approved ADB files and complete signed driver package. See
+   `tools/adb/README.md` and `drivers/windows/README.md`. Record INF/CAT SHA-256
+   values and approve the driver configuration.
+3. Have the firmware owner confirm diagnostic paths, permissions, privacy and
+   limits, then set `approved: true` in `config/logs.json`. Extending the compiled
+   allowlist requires code review; JSON cannot enable arbitrary commands.
+4. Configure the official recipient and warning threshold in `config/support.json`.
+5. Complete the [Windows qualification checklist](docs/implementation/VERIFICATION.md),
+   record dependency versions/hashes/licenses, and sign the application and installer
+   through release infrastructure.
+
+Configuration is loaded from `config/` beside the executable. CMake copies configuration, ADB and driver resources
+on every build, including changes that do not require relinking. Production configuration should be installed under
+protected Program Files permissions.
+
+## Windows deployment
+
+```powershell
+./installer/deploy.ps1                         # Development package
+ISCC.exe installer/setup.iss
+# After production inputs, application signing and Windows qualification:
+./installer/deploy.ps1 -Production
+ISCC.exe /DProduction installer/setup.iss
+```
+
+The script runs windeployqt with QML scanning and the MSVC runtime, then copies
+vcpkg DLLs from the build directory. Production staging checks configuration,
+required artifacts, driver hashes/signature, application signature and dependency
+records. Clean Windows VM qualification remains necessary. The installer never
+removes customer archives or unrelated drivers. Development shortcuts include
+`--demo` and development installers are clearly named.
+
+## Tests and limitations
+
+Qt Test covers safe paths, identity parsing, production defaults, read-only command
+rejection, USB transport filtering, ADB timeout/cancel retries, required/optional
+item failures, disconnect/retry, archive persistence, Unicode ZIP paths, corrupt
+ZIP rejection, symlinks and email validation. CTest also checks QML startup and the
+complete demo workflow.
+
+Linux builds and demo tests do not establish Windows, physical hardware, driver,
+mail-client or installer qualification. See the verification report for evidence
+and the remaining release gates.

@@ -1,0 +1,13 @@
+{
+  "approved": false,
+  "profileVersion": 1,
+  "maxCollectionBytes": 200000000,
+  "operationTimeoutMs": 60000,
+  "items": [
+    {"id":"version","type":"pull","remote":"/etc/aerora-version","local":"device/aerora-version","required":true},
+    {"id":"camera","type":"pull","remote":"/data/camera/log","local":"camera","required":true},
+    {"id":"usb","type":"pull","remote":"/data/camera/usb_disconnect.log","local":"usb/usb_disconnect.log","required":false},
+    {"id":"kernel","type":"shell","args":["dmesg"],"local":"system/dmesg.txt","required":false},
+    {"id":"services","type":"shell","args":["systemctl","--failed"],"local":"system/failed_services.txt","required":false}
+  ]
+}

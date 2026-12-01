@@ -1,0 +1,97 @@
+{
+  "repository": "https://github.com/mavlink/qgroundcontrol",
+  "revision": "a276be849bf548fb3aba47d0fee39cad8937d3ed",
+  "retrievedOn": "2026-12-01",
+  "files": [
+    {
+      "path": "CODING_STYLE.md",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/CODING_STYLE.md",
+      "sha256": "60a97766fab720e58558869182f67e6a063626c8e784fba10da08a9681b95956",
+      "bytes": 12399
+    },
+    {
+      "path": "AGENTS.md",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/AGENTS.md",
+      "sha256": "404f1021f310d9f1648ef42b5462c8b717820d1dad230fdf46f3569be2e79011",
+      "bytes": 7307
+    },
+    {
+      "path": ".clang-format",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.clang-format",
+      "sha256": "98a7481b658946d28f774bb13e891dcd183c4b1525e30fe3cb9f47cbe4fda600",
+      "bytes": 4499
+    },
+    {
+      "path": ".clang-tidy",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.clang-tidy",
+      "sha256": "fe361433cc7ba1e10de783ab797c67f3c0a8de58ffb4fecbd356bf0982e009e4",
+      "bytes": 1495
+    },
+    {
+      "path": "ruff.toml",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/ruff.toml",
+      "sha256": "96d5b1e4a2baaddf56bf3f08cdb66fa7f5f3032642e064fb5d61ab5ec49165df",
+      "bytes": 1227
+    },
+    {
+      "path": ".qmlformat.ini",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.qmlformat.ini",
+      "sha256": "2fec944e69892834cb3dcffe5580c3b263e103f04a110e259e4231ec53d50648",
+      "bytes": 235
+    },
+    {
+      "path": ".qmllint.ini",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.qmllint.ini",
+      "sha256": "f95d6eee738544f40cec4d10bac440d55de91bcc626623f9b3641a6fc56a352b",
+      "bytes": 2733
+    },
+    {
+      "path": ".editorconfig",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.editorconfig",
+      "sha256": "161fbb3a860fd057f20fb6e312a1f5da7f3dd8eb6abc5c6fcf5a8cc28dabd1dd",
+      "bytes": 1143
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/.pre-commit-config.yaml",
+      "sha256": "7b19366ba544f1b3ce1b80b3484e06a2ddcc8af23d0e1cd246755d0580fa9212",
+      "bytes": 16881
+    },
+    {
+      "path": "tools/README.md",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/tools/README.md",
+      "sha256": "620e3c9b576c6e5f1a1cbe01b5a0da342664df685d4c7785e2cb81b767ca0971",
+      "bytes": 53285
+    },
+    {
+      "path": "tools/uv.lock",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/tools/uv.lock",
+      "sha256": "bdfb3c13469f4ae80105ba8b857398d8300d0659144bc2102ecad9dcf11f29cd",
+      "bytes": 410694
+    },
+    {
+      "path": "tools/coding-style/CodingStyle.h",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/tools/coding-style/CodingStyle.h",
+      "sha256": "7ef2d5cde18c047441cd35e4e98e61cad1f0ba194aef9eb2fcd0833eb8385f47",
+      "bytes": 5492
+    },
+    {
+      "path": "tools/coding-style/CodingStyle.cc",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/tools/coding-style/CodingStyle.cc",
+      "sha256": "23fedcb69feeeed58a855eee784deb68b7a0e6e06987ad67c908e991c9efff38",
+      "bytes": 7782
+    },
+    {
+      "path": "tools/coding-style/CodingStyle.qml",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/tools/coding-style/CodingStyle.qml",
+      "sha256": "f3ebcb2ef53c9d473fbc72d02c937f3ce20df871d52157acfe49fc8284a9c265",
+      "bytes": 6802
+    },
+    {
+      "path": "src/Camera/CameraMetaData.cc",
+      "source": "https://raw.githubusercontent.com/mavlink/qgroundcontrol/a276be849bf548fb3aba47d0fee39cad8937d3ed/src/Camera/CameraMetaData.cc",
+      "sha256": "a922a43b5fef74980fd3ecde63b713eb61ff5197efbd974f989c404e0af6288d",
+      "bytes": 5069
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+# Implementation Verification
+
+Date: 2026-12-01. Platform actually tested: Ubuntu 22.04 x86_64.
+Windows production qualification has not been performed.
+
+## Implemented deliverables
+
+- CMake project, Windows MSVC x64 and host-development presets.
+- Qt Quick three-page workflow, centralized Theme, scaled vector USB illustration,
+  reduced motion, keyboard controls, error and cancellation confirmations.
+- Separate USB, driver, ADB, collection, ZIP and email services with a QObject controller.
+- Explicit demo mode with synthetic data; production configuration defaults disabled.
+- Read-only allowlists, validated paths, disk/size/output/timeout limits, cancellation,
+  retry, manifests, worker ZIP verification and atomic publication/export.
+- Unicode Simple MAPI compose and manual fallback interfaces.
+- Windows deployment and Inno Setup scripts with separate development labeling.
+- English README, local Samo Customer Tools coding style, agent instructions,
+  worked examples and downloaded upstream style-tool references.
+
+## Host toolchain
+
+- Qt 6.2.4, GCC 11.3, C++17.
+- libzip 1.7.3, zlib 1.2.11.
+- libusb 1.0.25 system headers and the pre-existing host 1.0.29 runtime.
+- Qt development packages were extracted under `/tmp/samo-qt/root` because the
+  host had no Qt SDK and system package installation required an unavailable password.
+  No system packages were installed or replaced.
+- clang-format 23.1.5 with the local style configuration; Qt 6.2.4 qmlformat.
+
+These are host validation dependencies, not a Windows release version lock.
+
+## Build and test commands executed
+
+```sh
+LD_LIBRARY_PATH=/tmp/samo-qt/root/usr/lib/x86_64-linux-gnu \
+cmake -S . -B build -G Ninja \
+  -DSAMO_DEVELOPMENT_BUILD=ON -DCMAKE_PREFIX_PATH=/tmp/samo-qt/root/usr
+
+LD_LIBRARY_PATH=/tmp/samo-qt/root/usr/lib/x86_64-linux-gnu \
+cmake --build build -j 6
+
+LD_LIBRARY_PATH=/tmp/samo-qt/root/usr/lib/x86_64-linux-gnu \
+QT_PLUGIN_PATH=/tmp/samo-qt/root/usr/lib/x86_64-linux-gnu/qt6/plugins \
+QML2_IMPORT_PATH=/tmp/samo-qt/root/usr/lib/x86_64-linux-gnu/qt6/qml \
+ctest --test-dir build --output-on-failure
+
+clang-format --dry-run --Werror \
+  $(rg --files src tests tools/coding-style -g '*.h' -g '*.cc')
+```
+
+Result: build passed; **3/3 CTest suites passed**. Core tests cover configuration,
+paths, identity, Windows-native USB serial correlation, transport filtering,
+process timeout/cancellation, required/optional collection outcomes, deferred
+reconnection, changing devices after failure, ZIP creation/integrity/export,
+archive persistence and email address validation.
+
+The QML startup test rejects runtime binding/type/import errors. The full demo
+workflow also opens and accepts the Back cancellation dialog, retries collection,
+verifies the archive and reaches Support. Smoke archives use a temporary directory.
+
+Screenshots were rendered in an Xvfb X11 session using the software backend and
+visually inspected for the connection schematic and Support page. Offscreen
+platform window capture was unavailable; Xvfb capture succeeded.
+
+C++ formatting checks passed. Project source/docs were checked for unintended
+non-English text. All 15 downloaded upstream files matched the recorded SHA-256
+values. Originals are under `docs/reference/upstream`; the active project guide
+and examples use the Samo Customer Tools name and C++17 conventions.
+
+## Review corrections
+
+A separate code review identified and corrected Windows SDK include ordering,
+native Windows ADB output lacking `usb:`, invalid-configuration retry bypass,
+reconnection deferred during archive/cancel, case-insensitive reserved metadata
+paths, and stale device retry restrictions. Regression tests cover the
+host-testable state and validation defects. Device commands remain serial-bound;
+Windows accepts a row without `usb:` only when its conservative serial format
+matches the selected physical SetupAPI devnode. Ambiguous mappings are rejected.
+
+## Required Windows acceptance
+
+| Scenarios | Current evidence | Remaining qualification |
+| --- | --- | --- |
+| A01, A20: clean install/uninstall | Deployment/installer source supplied | Clean Windows 10/11 x64, DLL/runtime completeness, uninstall behavior |
+| A02: no device | QML startup and state guards | Approved profile on Windows with no camera |
+| A03–A05: missing driver, UAC, UVC | SetupAPI/UAC implementation and source review | Genuine signed package, accept/decline/error/reboot paths, UVC preservation |
+| A06–A08: identity and selection | Parser/transport/state tests | Production VID/PID/interface/serial mapping, multiple physical cameras, unauthorized/offline |
+| A09–A11: collection and retry | Fake ADB and explicit demo tests | Real approved files, permissions, pull semantics, disconnect during real transfer |
+| A12: storage and corrupt ZIP | Corrupt ZIP rejection and failed export preservation | Full disk, blocked folders, large payloads and antivirus interference |
+| A13–A14: persistence and paths | Demo persistence, repeated collection, Unicode ZIP tests | Windows non-ASCII profiles, long paths and real disconnects |
+| A15–A16: email | Address validation and demo manual fallback | Unicode Simple MAPI, compatible clients/bitness, cancellation and oversize behavior |
+| A17: export | Background atomic export test | Native Save As and Explorer interactions |
+| A18: privacy | Compiled read-only allowlists, no automatic transmission | Firmware-owner privacy review of actual logs and signed artifacts |
+| A19: display | QML tests and default-size screenshots | Windows DPI scaling, keyboard/screen-reader behavior and hardware-owner illustration approval |
+
+## External release inputs
+
+- Confirmed production USB IDs, ADB interface and serial mapping.
+- Verified redistributable ADB executable/DLLs and genuine signed driver package.
+- Approved log paths, permissions, privacy/retention and capacity policy.
+- Official support address and qualified mail-client matrix.
+- Exact Windows Qt/MSVC/SDK/library versions, hashes and license notices in
+  `third_party/RELEASE-DEPENDENCIES.json`.
+- Application/installer signing and recorded clean Windows qualification.
+
+Do not distribute the development package as a production-qualified release.

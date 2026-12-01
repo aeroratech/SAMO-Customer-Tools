@@ -1,0 +1,131 @@
+#include <memory>
+
+#include <QtCore/QCommandLineParser>
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
+#include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryDir>
+#include <QtQml/QQmlApplicationEngine>
+#include <QtQuick/QQuickWindow>
+#include <QtQuickControls2/QQuickStyle>
+#include <QtWidgets/QApplication>
+
+#include "core/ApplicationController.h"
+
+static void localLog(QtMsgType type, const QMessageLogContext&, const QString& message)
+{
+    static QMutex mutex;
+    QMutexLocker locker(&mutex);
+    const auto dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    QDir().mkpath(dir);
+    const auto path = dir + QStringLiteral("/application.log");
+    if (QFileInfo(path).size() > 1024 * 1024) {
+        QFile::remove(path + QStringLiteral(".1"));
+        QFile::rename(path, path + QStringLiteral(".1"));
+    }
+    QFile file(path);
+    if (file.open(QIODevice::Append)) {
+        file.write((QDateTime::currentDateTimeUtc().toString(Qt::ISODate) + QStringLiteral(" [%1] ").arg(int(type)) +
+                    message + QLatin1Char('\n'))
+                       .toUtf8());
+    }
+    fprintf(stderr, "%s\n", qPrintable(message));
+    if (type == QtFatalMsg) {
+        abort();
+    }
+}
+
+int main(int argc, char** argv)
+{
+    QApplication app(argc, argv);
+    app.setOrganizationName(QStringLiteral("AeroraTech"));
+    app.setApplicationName(QStringLiteral("SAMO Customer Tools"));
+    app.setApplicationVersion(QStringLiteral(SAMO_VERSION));
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addVersionOption();
+    parser.addOption(
+        {QStringLiteral("demo"),
+         QStringLiteral("Use clearly marked synthetic devices and diagnostics; no hardware or email access.")});
+    parser.addOption(
+        {QStringLiteral("smoke-workflow"), QStringLiteral("Exercise all three demo pages during smoke testing.")});
+    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load QML and exit after 2 seconds.")});
+    parser.addOption({QStringLiteral("screenshot"), QStringLiteral("Save a development screenshot before exiting."),
+                      QStringLiteral("path")});
+    parser.process(app);
+    qInstallMessageHandler(localLog);
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    std::unique_ptr<QTemporaryDir> smokeOutput;
+    if (parser.isSet(QStringLiteral("smoke-workflow"))) {
+        smokeOutput = std::make_unique<QTemporaryDir>();
+    }
+    ApplicationController controller(parser.isSet(QStringLiteral("demo")),
+                                     QCoreApplication::applicationDirPath() + QStringLiteral("/config"),
+                                     smokeOutput ? smokeOutput->path() : QString());
+    qmlRegisterSingletonInstance("SAMO.Backend", 1, 0, "AppController", &controller);
+    QQmlApplicationEngine engine;
+    const QUrl url(QStringLiteral("qrc:/SAMO/qml/Main.qml"));
+    QObject::connect(
+        &engine, &QQmlApplicationEngine::objectCreated, &app,
+        [url](QObject* object, const QUrl& objectUrl) {
+            if (!object && url == objectUrl) {
+                QCoreApplication::exit(1);
+            }
+        },
+        Qt::QueuedConnection);
+    engine.load(url);
+    if (engine.rootObjects().isEmpty()) {
+        return 1;
+    }
+    controller.start();
+    QTimer workflow;
+    int workflowStep = 0;
+    if (parser.isSet(QStringLiteral("smoke-workflow"))) {
+        if (!parser.isSet(QStringLiteral("demo"))) {
+            return 3;
+        }
+        workflow.setInterval(100);
+        QObject::connect(&workflow, &QTimer::timeout, &app, [&] {
+            if (workflowStep == 0 && controller.canNext()) {
+                controller.next();
+                controller.collectLogs();
+                workflowStep = 1;
+            } else if (workflowStep == 1 && controller.busy()) {
+                controller.back();
+                auto dialog =
+                    engine.rootObjects().first()->findChild<QObject*>(QStringLiteral("cancelOperationDialog"));
+                if (!dialog || !QMetaObject::invokeMethod(dialog, "accept")) {
+                    app.exit(4);
+                    return;
+                }
+                workflowStep = 2;
+            } else if (workflowStep == 2 && !controller.busy() && controller.page() == 0 && controller.canNext()) {
+                controller.next();
+                controller.collectLogs();
+                workflowStep = 3;
+            } else if (workflowStep == 3 && controller.hasArchive()) {
+                controller.next();
+                workflowStep = 4;
+                workflow.stop();
+            }
+        });
+        workflow.start();
+    }
+    if (parser.isSet(QStringLiteral("smoke-test")) || parser.isSet(QStringLiteral("screenshot"))) {
+        QTimer::singleShot(2200, &app, [&] {
+            int code =
+                parser.isSet(QStringLiteral("smoke-workflow")) && (workflowStep != 4 || controller.page() != 2) ? 3 : 0;
+            if (parser.isSet(QStringLiteral("screenshot"))) {
+                auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+                if (!window || !window->grabWindow().save(parser.value(QStringLiteral("screenshot")))) {
+                    code = 2;
+                }
+            }
+            app.exit(code);
+        });
+    }
+    return app.exec();
+}

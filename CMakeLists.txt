@@ -1,0 +1,78 @@
+cmake_minimum_required(VERSION 3.21)
+project(SamoCustomerTools VERSION 1.0.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+include(CTest)
+option(SAMO_DEVELOPMENT_BUILD "Allow explicit demo/testing on non-Windows hosts" OFF)
+if(NOT WIN32 AND NOT SAMO_DEVELOPMENT_BUILD)
+    message(FATAL_ERROR "Production target is Windows x64. Use -DSAMO_DEVELOPMENT_BUILD=ON for host tests/demo.")
+endif()
+if(WIN32 AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "Windows x64 is required")
+endif()
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Concurrent)
+find_package(ZLIB REQUIRED)
+if(WIN32)
+    find_package(libzip CONFIG REQUIRED)
+endif()
+if(TARGET libzip::zip)
+    set(SAMO_ZIP libzip::zip)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(ZIP REQUIRED IMPORTED_TARGET libzip)
+    set(SAMO_ZIP PkgConfig::ZIP)
+endif()
+find_path(LIBUSB_INCLUDE_DIR libusb.h PATH_SUFFIXES libusb-1.0 REQUIRED)
+find_library(LIBUSB_LIBRARY NAMES usb-1.0 libusb-1.0 REQUIRED)
+add_library(samo_core STATIC
+    src/core/DeviceInfo.h src/core/ConfigManager.h src/core/ConfigManager.cc
+    src/adb/AdbManager.h src/adb/AdbManager.cc
+    src/usb/UsbManager.h src/usb/UsbManager.cc
+    src/driver/DriverManager.h src/driver/DriverManager.cc
+    src/logs/LogCollector.h src/logs/LogCollector.cc
+    src/archive/ArchiveManager.h src/archive/ArchiveManager.cc
+    src/email/EmailManager.h src/email/EmailManager.cc
+    src/core/ApplicationController.h src/core/ApplicationController.cc)
+target_include_directories(samo_core PUBLIC src PRIVATE ${LIBUSB_INCLUDE_DIR})
+target_link_libraries(samo_core PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent PRIVATE ${SAMO_ZIP} ${LIBUSB_LIBRARY} ZLIB::ZLIB)
+target_compile_definitions(samo_core PUBLIC SAMO_VERSION="${PROJECT_VERSION}" QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII)
+if(WIN32)
+    target_compile_definitions(samo_core PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(samo_core PRIVATE setupapi cfgmgr32 shell32 wintrust crypt32)
+endif()
+qt_add_executable(samo-customer-tools src/main.cc)
+target_link_libraries(samo-customer-tools PRIVATE samo_core Qt6::Quick Qt6::QuickControls2)
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(samo-customer-tools URI SAMO VERSION 1.0 RESOURCE_PREFIX /
+    QML_FILES qml/Theme.qml qml/Main.qml qml/pages/ConnectPage.qml qml/pages/CollectLogsPage.qml
+    qml/pages/SupportPage.qml qml/components/StepIndicator.qml
+    qml/components/UsbConnectionAnimation.qml qml/components/ProgressView.qml
+    qml/components/ErrorDialog.qml)
+add_custom_target(samo-runtime ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/config" "$<TARGET_FILE_DIR:samo-customer-tools>/config"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/tools/adb" "$<TARGET_FILE_DIR:samo-customer-tools>/tools/adb"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/drivers/windows" "$<TARGET_FILE_DIR:samo-customer-tools>/drivers/windows"
+    VERBATIM)
+add_dependencies(samo-customer-tools samo-runtime)
+if(WIN32)
+    set_target_properties(samo-customer-tools PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+install(TARGETS samo-customer-tools RUNTIME DESTINATION .)
+install(DIRECTORY config DESTINATION .)
+install(DIRECTORY tools/adb DESTINATION tools)
+install(DIRECTORY drivers/windows DESTINATION drivers)
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(samo-fake-adb tests/fake_adb.cc)
+    target_link_libraries(samo-fake-adb PRIVATE Qt6::Core)
+    add_executable(samo-tests tests/tst_samo.cc)
+    add_dependencies(samo-tests samo-fake-adb)
+    target_link_libraries(samo-tests PRIVATE samo_core Qt6::Test ${SAMO_ZIP})
+    target_compile_definitions(samo-tests PRIVATE SAMO_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME samo-core COMMAND samo-tests)
+    add_test(NAME samo-qml-startup COMMAND samo-customer-tools --smoke-test)
+    add_test(NAME samo-qml-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test)
+    set_tests_properties(samo-core samo-qml-startup samo-qml-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" TIMEOUT 30)
+    set_tests_properties(samo-qml-startup samo-qml-workflow PROPERTIES FAIL_REGULAR_EXPRESSION "Binding loop;TypeError;ReferenceError;QQmlApplicationEngine failed;is not installed")
+endif()

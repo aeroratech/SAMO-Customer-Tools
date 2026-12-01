@@ -1,0 +1,400 @@
+# SAMO Customer Tools — Coding Plan
+
+**Target release:** v1.0.0  
+**Status:** Implementation specification for Codex  
+**Platform:** Windows 10 / Windows 11 x64 only  
+**UI language:** English  
+**Stack:** Qt 6 + Qt Quick / QML + C++17 + CMake + MSVC x64
+
+## 1. Objective and scope
+
+Build a standalone Windows desktop utility that guides SAMO customers through USB connection, read-only diagnostic log collection, and email-based technical support. Customers must not need to install ADB, Qt, a development environment or download a USB driver separately. A signed driver is bundled and installed only when required, with customer approval and UAC elevation.
+
+The v1.0 workflow consists of exactly three pages: **Connect → Collect Logs → Support**. Device detection, collection and ZIP creation must work offline. Sending email may require internet connectivity and a compatible mail client.
+
+Out of scope: Linux, macOS, Windows ARM64/x86, firmware updates, live video, device configuration, cloud upload, account login, automatic updates and direct SMTP delivery. Do not modify camera firmware or settings.
+
+## 2. User interface and workflow
+
+Use one main window, a persistent three-step indicator, consistent blue/gray styling, a central page area and navigation footer. Suggested initial size 900 × 680 logical pixels; support resizing, high DPI, keyboard navigation and accessible text. Use QML for presentation and C++ for device and file operations. All UI strings should be translation-ready.
+
+```mermaid
+flowchart TD
+    A[Connect SAMO] --> B[Detect USB VID and PID]
+    B --> C{ADB driver ready?}
+    C -- No --> D[Prompt to install bundled driver]
+    D --> B
+    C -- Yes --> E[Verify ADB and SAMO product]
+    E --> F[Collect logs]
+    F --> G[Create and verify ZIP]
+    G --> H[Contact Support]
+    H --> I[Open email draft with attachment]
+    H --> J[Open log folder or Save As]
+```
+
+### 2.1 Step 1 — Connect SAMO
+
+![Connect page visual reference](assets/connect-ui-reference.png)
+
+**Important:** The image is a style/layout reference, not an authoritative hardware drawing. The cable in this mockup incorrectly appears to emerge from the lower camera body. Correct that in the actual QML illustration. The USB port is **vertical, integrated into the left-rear side of the upper SAMO housing**, not on a separate block or on the lens/gimbal motor. No external support bracket, landing leg or drone stand. Keep the two optical apertures, but do not add the text “Dual-Sensor”. Do not invent port geometry visible from the front.
+
+**Illustration implementation:** Use a simplified vector-style SAMO silhouette, an upper housing and two vertically arranged lenses. A laptop sits to the right. Show a magnified left-rear USB callout with a vertical capsule-shaped opening, labeled `USB (Left-Rear)`. Route the cable from that actual upper-housing location toward the laptop (behind/below the silhouette if needed). No floating cable endpoint or second fictitious port. Use the technical schematic below for routing; it is not a dimensioned mechanical drawing.
+
+Animate the plug moving toward the port and a subtle blue pulse along the cable using QML `SequentialAnimation`/`NumberAnimation`. Loop while disconnected; stop after verification succeeds. Do not show an actual connected/checkmark state merely because an instructional animation reaches its end. Provide a static reduced-motion alternative.
+
+**Default copy:**
+
+- Title: `Connect your SAMO`
+- Instruction: `Please connect your SAMO camera to your computer using a USB data cable.`
+- Status: `Waiting for SAMO device...`
+- Hint: `Make sure your SAMO is powered on.`
+- Buttons: `Troubleshooting`, `Next` (disabled until verified).
+
+**Behavior:**
+
+1. Start monitoring USB on application launch; enumerate existing devices immediately.
+2. Match configured VID/PID and inspect the ADB interface using Windows SetupAPI; use libusb for supplementary enumeration.
+3. If the ADB interface is missing its driver, display an `Install Driver` action and install the bundled signed package after consent. Re-enumerate after installation.
+4. Query bundled ADB, correlate USB identity with ADB transport and verify `PRODUCTNAME=SAMO`. A matching VID/PID alone is not sufficient.
+5. Show product, serial number and firmware version on success; enable Next. If multiple candidates exist, provide explicit device selection; never silently select an ambiguous device.
+6. Update status after disconnect/reconnect. Troubleshooting must distinguish cable/power, missing driver, unauthorized/offline ADB, unsupported device and installation failures.
+
+### 2.2 Step 2 — Collect Logs
+
+![Collect Logs wireframe](assets/collect-logs-wireframe.svg)
+
+Start collection when the customer presses `Collect Logs` (not automatically on entry). Display current operation, completed/total tasks, progress, cancel and retry. Use indeterminate progress for operations without trustworthy byte totals; never fake a byte-level percentage.
+
+- Collect only approved diagnostic files and commands, using the selected ADB serial for every request.
+- Store each collection in a unique temporary workspace; record per-item outcomes.
+- Required item failures block normal completion and offer retry; optional item failures produce `Completed with warnings` and a manifest.
+- On disconnect, cancel active processes, preserve diagnostic status, offer reconnect/retry for the same device; do not silently switch devices.
+- Build ZIP, verify readability and integrity, then publish it to the local output folder. Enable `Next` only when a verified archive exists.
+- Provide `Open Log Folder` and `Save As` after success. Keep completed archives independent of device connection and subsequent mail actions.
+
+### 2.3 Step 3 — Contact Support
+
+![Support page wireframe](assets/support-wireframe.svg)
+
+Fields: required `Customer Email`, optional `Issue Description`, read-only device information, ZIP filename/size and local path. The recipient is a configured support email address, not the customer's address. Validate customer email reasonably; do not imply that it changes the sender account in the local mail client.
+
+Actions: `Create Email Draft`, `Open Log Folder`, `Save As`, `Copy Email Content`, `Back`, `Finish`. Use Simple MAPI with a compatible client, opening a compose window with the ZIP attachment and letting the customer confirm/send. Never report mail sent just because a compose window opened. If unavailable or rejected, keep the ZIP and provide manual sending instructions (including for webmail); a `mailto:` link alone cannot reliably attach a local file.
+
+Subject: `[SAMO Technical Support] Diagnostic Logs – <serial>`
+
+```text
+Dear SAMO Support Team,
+
+Please find the diagnostic logs attached.
+
+Customer Email: <customer email>
+Product: SAMO
+Serial Number: <serial>
+Firmware Version: <firmware>
+Customer Tools Version: <tool version>
+
+Issue Description:
+<description>
+
+Attachment: <archive filename>
+```
+
+Show attachment size before opening the draft. If larger than a configured warning threshold, warn and offer manual delivery; mail provider limits vary. No automatic email, no stored email credentials, no embedded SMTP secrets.
+
+## 3. Technical stack
+
+| Area | Implementation |
+|---|---|
+| GUI | Qt 6, Qt Quick, QML, Qt Quick Controls |
+| Backend | C++17, QObject, properties, signals/slots |
+| Build | CMake, Qt Creator, MSVC x64 |
+| USB detection | Windows SetupAPI / Configuration Manager + libusb 1.0 |
+| Hotplug | Windows device notifications + bounded polling fallback |
+| ADB | Bundled Windows adb.exe and required DLLs, asynchronous QProcess |
+| Driver installation | Signed SAMO-compatible driver, PnPUtil + UAC |
+| ZIP | libzip, worker thread |
+| Email | Windows Simple MAPI, manual fallback |
+| Config | JSON, QJsonDocument |
+| Paths | QStandardPaths, QDir, QFile |
+| Logging | QLoggingCategory, rotating local application log |
+| Packaging | windeployqt + Inno Setup |
+| Tests | Qt Test + mock services + Windows physical device tests |
+
+Pin the exact Qt, compiler, ADB and third-party library versions after verifying compatibility and redistribution rights. Do not assume a specific Qt release or driver package is already available.
+
+## 4. Architecture and repository structure
+
+```mermaid
+flowchart TD
+    UI[QML pages and components] --> CTRL[ApplicationController]
+    CTRL --> USB[UsbManager]
+    CTRL --> DRV[DriverManager]
+    CTRL --> ADB[AdbManager]
+    CTRL --> LOG[LogCollector]
+    CTRL --> ZIP[ArchiveManager]
+    CTRL --> MAIL[EmailManager]
+    CTRL --> CFG[ConfigManager]
+    LOG --> ADB
+    USB --> WIN[Windows API / libusb]
+    DRV --> WIN
+    ADB --> DEV[SAMO QRB5165]
+    ZIP --> FS[Local filesystem]
+    MAIL --> FS
+```
+
+```text
+samo-customer-tools/
+├── CMakeLists.txt
+├── CMakePresets.json
+├── README.md
+├── CODING_PLAN.md
+├── assets/                       # design references only
+├── src/
+│   ├── main.cpp
+│   ├── core/ApplicationController.{h,cpp}
+│   ├── core/DeviceInfo.h
+│   ├── core/ConfigManager.{h,cpp}
+│   ├── usb/UsbManager.{h,cpp}
+│   ├── driver/DriverManager.{h,cpp}
+│   ├── adb/AdbManager.{h,cpp}
+│   ├── logs/LogCollector.{h,cpp}
+│   ├── archive/ArchiveManager.{h,cpp}
+│   └── email/EmailManager.{h,cpp}
+├── qml/
+│   ├── Main.qml
+│   ├── pages/ConnectPage.qml
+│   ├── pages/CollectLogsPage.qml
+│   ├── pages/SupportPage.qml
+│   └── components/
+│       ├── StepIndicator.qml
+│       ├── UsbConnectionAnimation.qml
+│       ├── ProgressView.qml
+│       └── ErrorDialog.qml
+├── resources/                   # production icons/vector assets
+├── config/{devices,logs,support}.json
+├── third_party/                 # pinned dependencies / notices
+├── tools/adb/                   # verified redistributable binaries
+├── drivers/windows/             # signed driver package
+├── installer/setup.iss
+└── tests/
+```
+
+Use `qt_add_qml_module` and explicit C++/QML registration. Expose controller state through `Q_PROPERTY` and notify signals; expose user actions via slots or `Q_INVOKABLE`. QML must not directly invoke shell commands or write files. Keep platform-specific implementation in service classes; no unnecessary cross-platform abstraction in v1.0.
+
+### 4.1 Service contracts
+
+| Service | Suggested public operations |
+|---|---|
+| UsbManager | startMonitoring(), stopMonitoring(), enumerateDevices(); devicesChanged |
+| DriverManager | checkDriver(device), installDriver(device); installationFinished |
+| AdbManager | listDevices(), verifyDevice(serial), executeShell(serial,args), pull(serial,remote,local), cancel(); operationFinished |
+| LogCollector | start(device,profile), cancel(), retry(); taskProgress, collectionFinished |
+| ArchiveManager | createArchive(workspace,destination), verifyArchive(path); archiveFinished |
+| EmailManager | createDraft(request), copyContent(request), openLogFolder(path); draftResult |
+| ApplicationController | selectDevice(), installDriver(), next(), back(), collectLogs(), cancel(), createEmailDraft(), saveAs(), finish() |
+
+Use a structured `OperationResult` with status, error code, safe user message and technical details. Track operation IDs to ignore stale callbacks after cancel/reconnect. Keep UI thread nonblocking; use asynchronous QProcess for ADB, worker threads for large file/ZIP tasks, and queued signals to return results.
+
+### 4.2 States and navigation rules
+
+Device states: `Disconnected`, `UsbDetected`, `DriverMissing`, `InstallingDriver`, `AdbConnecting`, `AdbUnauthorized`, `AdbOffline`, `VerifyingDevice`, `UnsupportedDevice`, `Connected`, `Error`.
+
+Collection states: `Idle`, `Collecting`, `Archiving`, `VerifyingArchive`, `Completed`, `CompletedWithWarnings`, `Cancelled`, `Failed`.
+
+Email states: `Ready`, `OpeningDraft`, `DraftOpened`, `ManualRequired`, `Failed`. `DraftOpened` does not mean sent.
+
+Keep device and collection states separate: disconnect after ZIP completion must not prevent export/support. Back navigation during active work requires cancellation confirmation. Clear stale device metadata when selecting a different device, and never accidentally attach an archive from another device.
+
+## 5. USB and ADB implementation
+
+### 5.1 Device profile
+
+`config/devices.json` — illustrative values, not verified hardware IDs:
+
+```json
+{
+  "devices": [
+    {
+      "product": "SAMO",
+      "brand": "ACSL",
+      "platform": "QRB5165",
+      "vid": "0x05C6",
+      "pid": "0x901D",
+      "adbInterfaceNumber": null,
+      "versionFile": "/etc/aerora-version"
+    }
+  ]
+}
+```
+
+PID `0x901D` is the previously discussed SAMO value; VID `0x05C6` is provisional. Confirm actual production USB IDs, ADB interface number (`MI_XX` if composite), serial mapping and supported firmware revisions before release. Do not add other PIDs without validation. USB VID/PID cannot prove SoM identity by itself; use the confirmed production profile and product metadata.
+
+### 5.2 Driver management
+
+Use SetupAPI/Configuration Manager to enumerate the target devnode, hardware/compatible IDs and driver/problem status even when ADB is not functional. Treat libusb enumeration as supplementary, not the sole discovery mechanism. Handle notifications without blocking; debounce and refresh on arrival/removal.
+
+Bundle the genuine signed INF/CAT and any package-required files. Verify package identity, restrict installation to the expected ADB interface and use an absolute path. Example command, executed via a UAC-approved elevated helper:
+
+```powershell
+pnputil /add-driver "C:\Program Files\SAMO Customer Tools\drivers\windows\samo_adb.inf" /install
+```
+
+This stages/installs a driver package; verify the target device status afterward, as success exit alone is insufficient. Do not replace the USB composite parent or UVC interface driver, disable signature enforcement, or install unsigned/test drivers. Handle UAC refusal and required reconnect/reboot. Do not claim a driver is available until supplied by the project owner.
+
+### 5.3 Bundled ADB
+
+```text
+tools/adb/
+├── adb.exe
+├── AdbWinApi.dll
+└── AdbWinUsbApi.dll
+```
+
+Use an absolute executable path resolved from the installation directory (`QCoreApplication::applicationDirPath()`), not PATH or the working directory. Verify the bundled version and handle conflicting host ADB servers without killing unrelated tools' sessions. Prefer a validated isolated server configuration if required; do not expose ADB over the network. Filter to USB transports; correlate device serial with the Windows USB candidate; require explicit selection if mapping is ambiguous.
+
+```bash
+adb start-server
+adb devices -l
+adb -s <serial> shell cat /etc/aerora-version
+```
+
+Example device version file:
+
+```ini
+PRODUCTBRAND=ACSL
+PRODUCTNAME=SAMO
+BUILDNAME=v1.6-2-gdf2b6ed
+SDK_VERSION=1.6.2
+```
+
+Parse key/value records without evaluating them as code. Confirm `PRODUCTNAME=SAMO`; validate expected brand/platform fields if supported. Keep firmware version and build name distinct. Every device-specific command uses `-s <serial>`. Use QProcess argument lists, not shell concatenation; capture stdout/stderr, exit status, timeouts and cancellation. Do not use `adb root`, `remount`, `push`, or commands that change firmware/configuration. Confirm production adbd availability, authorization and read permissions.
+
+## 6. Log collection and archive
+
+### 6.1 Configurable allowlist
+
+`config/logs.json` — candidate paths from planning, to be confirmed by firmware owner; collect no broad directories by default.
+
+```json
+{
+  "profileVersion": 1,
+  "items": [
+    {"id":"version","type":"pull","remote":"/etc/aerora-version","local":"device/aerora-version","required":true},
+    {"id":"camera","type":"pull","remote":"/data/camera/log","local":"camera","required":true},
+    {"id":"usb","type":"pull","remote":"/data/camera/usb_disconnect.log","local":"usb/usb_disconnect.log","required":false},
+    {"id":"kernel","type":"shell","args":["dmesg"],"local":"system/dmesg.txt","required":false},
+    {"id":"services","type":"shell","args":["systemctl","--failed"],"local":"system/failed_services.txt","required":false}
+  ]
+}
+```
+
+Before enabling these items in production, confirm exact paths, log types, permissions and retention/size limits. `/var/log` is a possible source, but do not recursively pull it wholesale without privacy review and an explicit allowlist. Optional additional diagnostics: `uname -a`, `df -h`, `free -m`, bounded `journalctl -b --no-pager -n <approved-limit>`. Restrict commands to known approved read-only operations; do not accept arbitrary customer shell input. Exclude images/video, encryption keys, credentials and unrelated personal data. Review existing logs for sensitive content and redact where feasible.
+
+Example pull:
+
+```bash
+adb -s <serial> pull /data/camera/log <local-workspace>/camera
+adb -s <serial> pull /etc/aerora-version <local-workspace>/device/aerora-version
+```
+
+Create required local parent directories; test directory pull semantics to avoid duplicate nesting. Set bounded per-operation timeouts, size limits and available disk-space checks. If file size is unknown use indeterminate progress. Record failure reason in manifest and local tool log; do not include secrets in tool logs.
+
+### 6.2 Archive output
+
+Default folder: `Documents/SAMO Customer Tools/Logs/`, resolved using QStandardPaths. Temp workspace: a unique directory under the user's local temporary storage. Use sanitized path components and collision-safe archive names.
+
+Filename example: `SAMO_SN123456_v1.6.4_20261201_114300.zip` (illustrative serial/version/time).
+
+```text
+SAMO_SN123456_v1.6.4_20261201_114300.zip
+├── manifest.json
+├── device/aerora-version
+├── camera/...
+├── usb/usb_disconnect.log
+├── system/dmesg.txt
+├── system/failed_services.txt
+└── tool/collection.log
+```
+
+Manifest fields: schema version, tool version, product, selected device serial, firmware/build, UTC collection timestamp, profile version, per-item relative path/status/error/size and overall completion status. Never record credentials or private keys. Validate relative archive paths; do not follow symlinks or path traversal outside the workspace. Create temporary ZIP in destination filesystem, reopen/read entries to verify integrity, atomically rename to final name, then clean up workspace. Do not delete an existing completed archive on failure. Cancelled/failed temporary data should be cleaned according to a documented policy; preserve minimal non-sensitive troubleshooting information.
+
+## 7. Email and file export
+
+`config/support.json`:
+
+```json
+{
+  "recipient": "",
+  "attachmentWarningBytes": 20000000
+}
+```
+
+Recipient must be supplied by the project owner; empty value blocks email draft creation with a clear message, but manual file export remains available. Threshold is a proposed configurable warning, not a universal provider limit. Use a Unicode-capable Simple MAPI implementation where supported and test actual Windows mail-client behavior (including bitness and non-ASCII paths). Do not assume all Outlook versions or webmail support it. If user cancels, report cancellation without treating it as failure or sent. Use QDesktopServices/native Shell API to open the directory, and QFileDialog for Save As with overwrite confirmation. Never upload logs automatically.
+
+## 8. Build, packaging and installation
+
+Provide a Windows x64 CMake preset and README instructions for Qt/MSVC setup. Example build flow (actual preset paths depend on developer environment):
+
+```powershell
+cmake --preset windows-msvc-release
+cmake --build --preset windows-msvc-release
+ctest --preset windows-msvc-release
+```
+
+Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v1.0.0_Windows_x64.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
+
+## 9. Implementation sequence for Codex
+
+Work incrementally. Build and run tests at each checkpoint; do not implement all modules as one monolithic change. Use mock device services in a clearly marked development/demo mode; never report fake device or collection success in the production mode.
+
+| Phase | Deliverable | Completion gate |
+|---|---|---|
+| 0 | Inspect repository, confirm build tools, dependency plan, document unresolved inputs | CMake strategy and blockers recorded |
+| 1 | Qt project, QML three-page shell, vector connection animation, mock services | GUI launches; navigation and state tests pass |
+| 2 | SetupAPI/libusb enumeration, device notifications, bundled ADB wrapper, identity verification | Real SAMO recognized; wrong/ambiguous devices rejected |
+| 3 | Driver detection and elevated installation workflow | Clean Windows system can install approved driver; UVC remains functional |
+| 4 | Configured log collector, progress/cancel/retry, verified ZIP, local export | Real log archive generated, read-only device behavior verified |
+| 5 | Support form, Simple MAPI compose, manual fallback | Attachment tested in compatible client; manual export always works |
+| 6 | Installer, end-to-end tests, documentation, release checklist | Clean Windows 10/11 test results and known issues recorded |
+
+**Codex execution rules:** inspect existing repository first and preserve existing code; create small coherent changes; do not fabricate hardware IDs, binaries, signed drivers, mail addresses or test results. If real hardware/driver/mail clients are unavailable, implement interfaces and mocks, document gaps, and continue with independent work. Use `TODO` only for genuine external dependencies, not core functionality. Do not perform firmware changes or automatically send customer data. Maintain README, configuration examples and tests; report files changed, build/test commands, results and remaining blockers. Build/package only on a suitable Windows environment; do not claim Windows verification from Linux-only compilation.
+
+## 10. Acceptance criteria / test matrix
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| A01 | Clean Windows 10/11 x64, no ADB/Qt | Installer includes runtime and launches without separate downloads |
+| A02 | No camera, cable unplugged | Waiting state; Next disabled; guidance animation active |
+| A03 | SAMO USB present, no ADB driver | Detect candidate and prompt for approved driver installation |
+| A04 | UAC accepted/declined; driver install error | Correct outcome; no silent elevation or false success |
+| A05 | Composite device with UVC | ADB works after driver installation; UVC still works |
+| A06 | Wrong VID/PID or product; multiple devices | Reject unsupported device; require unambiguous selection |
+| A07 | ADB unauthorized/offline | Specific message, Next disabled, retry available |
+| A08 | Verified SAMO | Show correct serial, product and firmware; Next enabled |
+| A09 | Log collection offline | Approved logs copied, progress accurate, UI responsive |
+| A10 | Required/optional log missing | Required failure blocks; optional failure recorded as warning |
+| A11 | USB disconnect mid-pull/cancel/retry | Safe cancellation; retry targets same device only |
+| A12 | Full disk, inaccessible path, corrupt ZIP | Clear failure; no verified success or damaged published ZIP |
+| A13 | Successful ZIP, then disconnect | Support/export remain available; archive persists |
+| A14 | Non-ASCII user paths, spaces, repeated collection | Valid output and no accidental overwrite |
+| A15 | Valid customer email, supported mail client | Draft opens with correct recipient, body and actual ZIP attachment |
+| A16 | No client, canceled draft, oversize ZIP | Clear manual fallback; ZIP retained; no claim of sending |
+| A17 | Save As/Open Log Folder | Correct local file available to customer |
+| A18 | Privacy and security | No automatic transmission, no unapproved files, no device writes |
+| A19 | UI at different scaling and sizes | No clipped controls; accessible focus; correct left-rear vertical USB schematic |
+| A20 | Fresh install/uninstall | No missing DLLs; no unintended removal of customer archives or other drivers |
+
+## 11. Inputs required before production release
+
+- Actual SAMO production VID/PID, USB interface descriptors and serial mapping; validate QRB5165/SAMO device identification.
+- Approved signed Windows ADB driver package and redistribution authorization; confirm it preserves UVC.
+- Production ADB availability, permissions, approved log paths/commands, required/optional policy and size/privacy limits.
+- Official support email address and mail clients to qualify.
+- Exact Qt/MSVC/library/ADB versions and dependency licenses; installer signing credentials provided through secure release infrastructure, not committed.
+- Hardware-owner approval of the final USB illustration and cable routing.
+
+These are release blockers, not reasons to delay building the UI or mock-backed services. The plan does not claim that any hardware integration, driver installation, packaging or email behavior has already been tested.
+
+## 12. Future extension (not v1.0)
+
+The service-based design may later support firmware upgrades, additional diagnostics and configuration. Do not implement those features in this release.

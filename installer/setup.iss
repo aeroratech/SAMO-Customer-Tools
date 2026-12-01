@@ -1,0 +1,33 @@
+; Run deploy.ps1 first. Production mode requires the release qualification marker.
+#ifndef Production
+  #define PackageSuffix "_Development"
+#else
+  #define PackageSuffix ""
+  #if !FileExists("..\dist\stage\RELEASE-APPROVED.txt")
+    #error Production staging approval marker is missing
+  #endif
+#endif
+[Setup]
+AppId={{B6282444-7CF1-49C2-A3AE-28B96077F51A}
+AppName=SAMO Customer Tools{#PackageSuffix}
+AppVersion=1.0.0
+DefaultDirName={autopf}\SAMO Customer Tools{#PackageSuffix}
+DefaultGroupName=SAMO Customer Tools{#PackageSuffix}
+OutputDir=..\dist
+OutputBaseFilename=SAMO_Customer_Tools_v1.0.0_Windows_x64{#PackageSuffix}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\samo-customer-tools.exe
+[Files]
+Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+[Icons]
+#ifdef Production
+Name: "{group}\SAMO Customer Tools"; Filename: "{app}\samo-customer-tools.exe"
+#else
+Name: "{group}\SAMO Customer Tools (Demo)"; Filename: "{app}\samo-customer-tools.exe"; Parameters: "--demo"
+#endif
+; No driver installation at setup, no uninstall driver deletion, no removal of Documents logs.
