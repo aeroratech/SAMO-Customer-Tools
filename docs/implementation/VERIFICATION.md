@@ -376,3 +376,18 @@ failed under the old matching rules, then passed after simplification. Recovery
 and retry tests now exercise an explicit fake ADB process rather than relying
 on a synthetic physical serial. No actual device/hardware results are inferred
 from these test fixtures.
+
+## 2026-12-02: Version files and camera diagnostics
+
+The confirmed collection profile is enabled for three required ADB pulls, in
+order: `/etc/aerora-version`, `/etc/gimbal-version`, then the complete
+`/data/camera` directory. The original UI step labels are preserved. Both version
+files belong to the version step; the camera directory belongs to the following
+diagnostics step. Default collection no longer runs the additional shell commands.
+
+Regression tests first failed against the disabled profile, then passed with the
+confirmed profile. A fake ADB collection verifies that both version files, nested
+and hidden camera files, and empty directories are included in one ZIP. Required
+pull failure blocks completion and removes the partial workspace. A separate test
+profile retains coverage for optional diagnostic failures. These are host tests
+with synthetic fixtures, not hardware or Windows qualification results.

@@ -67,8 +67,8 @@ MSVC x64 kit and configure the vcpkg toolchain.
 `--demo` displays a development banner and uses synthetic devices and diagnostics.
 It does not access USB, ADB, driver installation, or the mail client. Without
 `--demo`, Windows startup uses real libusb discovery and bundled ADB. The default
-connection profile enables VID 0x05C6 with PID 0x901D or 0x901E. Firmware/log
-collection, driver installation and release approval remain separately gated.
+connection profile enables VID 0x05C6 with PID 0x901D or 0x901E. Log collection pulls the two confirmed version files and the complete `/data/camera`
+directory. Driver installation and release approval remain separately gated.
 
 ## Windows continuous integration
 
@@ -196,7 +196,9 @@ Local collection and export remain available without sharing consent.
 Windows ADB 35.0.2 binaries are bundled in `tools/adb/`, with hashes and notices
 in `third_party/adb/`. Signed drivers and an official support address are intentionally
 absent. Read-only USB/ADB connection is enabled by `connectionEnabled`; the full
-production release, log collection and driver installation remain unapproved.
+production release and driver installation remain unapproved. The log profile is
+enabled only for the confirmed `/etc/aerora-version`, `/etc/gimbal-version` and
+`/data/camera` pulls, in that order.
 
 1. Confirm production VID/PID, the ADB interface number and USB/ADB serial mapping.
    The current connection profile accepts PID 0x901D and 0x901E. Set
@@ -206,9 +208,9 @@ production release, log collection and driver installation remain unapproved.
 2. Review the bundled ADB files and supply the complete signed driver package. See
    `tools/adb/README.md` and `drivers/windows/README.md`. Record INF/CAT SHA-256
    values and approve the driver configuration.
-3. Have the firmware owner confirm diagnostic paths, permissions, privacy and
-   limits, then set `approved: true` in `config/logs.json`. Extending the compiled
-   allowlist requires code review; JSON cannot enable arbitrary commands.
+3. Verify permissions, privacy and limits for the three confirmed diagnostic paths
+   in `config/logs.json`. Additional diagnostic items require approval. Extending
+   the compiled allowlist requires code review; JSON cannot enable arbitrary commands.
 4. Configure the official recipient and warning threshold in `config/support.json`.
 5. Complete the [Windows qualification checklist](docs/implementation/VERIFICATION.md),
    record dependency versions/hashes/licenses, and sign the application and installer

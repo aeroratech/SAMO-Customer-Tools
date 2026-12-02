@@ -48,7 +48,7 @@ private slots:
         QVERIFY(config.load(QStringLiteral(SAMO_SOURCE_DIR "/config")));
         QVERIFY(!config.productionReady());
         QVERIFY(config.connectionEnabled());
-        QVERIFY(!config.logsApproved());
+        QVERIFY(config.logsApproved());
         QVERIFY(config.supportRecipient().isEmpty());
         QVERIFY(!ConfigManager::allowedCommand({QStringLiteral("reboot")}));
         QVERIFY(!ConfigManager::allowedCommand({QStringLiteral("dmesg; reboot")}));
@@ -411,6 +411,13 @@ void SamoTest::collectionOutcomes()
     QVERIFY(profile.open(QIODevice::ReadOnly));
     auto json = QJsonDocument::fromJson(profile.readAll()).object();
     json.insert(QStringLiteral("approved"), true);
+    auto items = json.value(QStringLiteral("items")).toArray();
+    items.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("kernel")},
+                             {QStringLiteral("type"), QStringLiteral("shell")},
+                             {QStringLiteral("args"), QJsonArray{QStringLiteral("dmesg")}},
+                             {QStringLiteral("local"), QStringLiteral("system/dmesg.txt")},
+                             {QStringLiteral("required"), false}});
+    json.insert(QStringLiteral("items"), items);
     QFile logs(configDir.filePath(QStringLiteral("logs.json")));
     QVERIFY(logs.open(QIODevice::WriteOnly));
     logs.write(QJsonDocument(json).toJson());
@@ -455,6 +462,16 @@ void SamoTest::cameraDirectoryArchive()
     QFile source(QStringLiteral(SAMO_SOURCE_DIR "/config/logs.json"));
     QVERIFY(source.open(QIODevice::ReadOnly));
     auto profile = QJsonDocument::fromJson(source.readAll()).object();
+    QVERIFY(profile.value(QStringLiteral("approved")).toBool());
+    const auto configuredItems = profile.value(QStringLiteral("items")).toArray();
+    QCOMPARE(configuredItems.size(), 3);
+    QCOMPARE(configuredItems.at(0).toObject().value(QStringLiteral("remote")).toString(),
+             QStringLiteral("/etc/aerora-version"));
+    QCOMPARE(configuredItems.at(1).toObject().value(QStringLiteral("remote")).toString(),
+             QStringLiteral("/etc/gimbal-version"));
+    QCOMPARE(configuredItems.at(2).toObject().value(QStringLiteral("remote")).toString(),
+             QStringLiteral("/data/camera"));
+    QVERIFY(ConfigManager::allowedPullPath(QStringLiteral("/etc/gimbal-version")));
     bool cameraFound = false;
     for (const auto& value : profile.value(QStringLiteral("items")).toArray()) {
         const auto item = value.toObject();
@@ -485,9 +502,12 @@ void SamoTest::cameraDirectoryArchive()
     collector.start(device, config, false);
     QTRY_COMPARE_WITH_TIMEOUT(collected.size(), 1, 10000);
     QVERIFY2(collected.at(0).at(0).toBool(), qPrintable(collected.at(0).at(2).toString()));
-    const QStringList files = {QStringLiteral("camera/usb_disconnect.log"),
-                               QStringLiteral("camera/log/nested/session log.txt"),
-                               QStringLiteral("camera/.hidden-log"), QStringLiteral("camera/.hidden/nested.log")};
+    const QStringList cameraFiles = {QStringLiteral("camera/usb_disconnect.log"),
+                                     QStringLiteral("camera/log/nested/session log.txt"),
+                                     QStringLiteral("camera/.hidden-log"), QStringLiteral("camera/.hidden/nested.log")};
+    const auto files =
+        cameraFiles + QStringList{QStringLiteral("device/aerora-version"), QStringLiteral("device/gimbal-version")};
+    QVERIFY(!collected.at(0).at(1).toBool());
     for (const auto& name : files) {
         QVERIFY2(QFileInfo::exists(QDir(collector.workspace()).filePath(name)), qPrintable(name));
     }
@@ -499,7 +519,7 @@ void SamoTest::cameraDirectoryArchive()
     for (const auto& value : entries) {
         const auto entry = value.toObject();
         if (entry.value(QStringLiteral("id")).toString() == QStringLiteral("camera")) {
-            QCOMPARE(entry.value(QStringLiteral("size")).toInteger(), qint64(files.size() * 17));
+            QCOMPARE(entry.value(QStringLiteral("size")).toInteger(), qint64(cameraFiles.size() * 17));
         }
     }
     ArchiveManager archive;

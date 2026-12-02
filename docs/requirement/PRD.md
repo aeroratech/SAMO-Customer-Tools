@@ -328,27 +328,30 @@ Parse key/value records without evaluating them as code. Confirm `PRODUCTNAME=SA
 
 ### 6.1 Configurable allowlist
 
-`config/logs.json` — `/data/camera` is the confirmed product log directory. Pull the entire directory recursively, including all files, nested subdirectories, empty directories and hidden log files, into `camera/` in the local workspace. Do not limit collection to `/data/camera/log` or pull USB logs separately; those files are already included in the directory tree. Other diagnostic items and production limits remain subject to release approval.
+`config/logs.json` — `/data/camera` is the confirmed product log directory. Pull the entire directory recursively, including all files, nested subdirectories, empty directories and hidden log files, into `camera/` in the local workspace. Do not limit collection to `/data/camera/log` or pull USB logs separately; those files are already included in the directory tree. The confirmed collection profile pulls `/etc/aerora-version` and `/etc/gimbal-version` first, followed by `/data/camera`. All three items are required. Additional diagnostic items and production limits remain subject to release qualification.
+
+Keep the existing UI steps: "SAMO connection verified", "Camera and device version logs", "System diagnostics", and "Create and verify ZIP archive". The version step groups both version-file pulls; the diagnostics step collects the complete camera directory. The final step packages all collected files in one ZIP and verifies its integrity.
 
 ```json
 {
-  "profileVersion": 2,
+  "approved": true,
+  "profileVersion": 3,
   "items": [
     {"id":"version","type":"pull","remote":"/etc/aerora-version","local":"device/aerora-version","required":true},
-    {"id":"camera","type":"pull","remote":"/data/camera","local":"camera","required":true},
-    {"id":"kernel","type":"shell","args":["dmesg"],"local":"system/dmesg.txt","required":false},
-    {"id":"services","type":"shell","args":["systemctl","--failed"],"local":"system/failed_services.txt","required":false}
+    {"id":"gimbal-version","type":"pull","remote":"/etc/gimbal-version","local":"device/gimbal-version","required":true},
+    {"id":"camera","type":"pull","remote":"/data/camera","local":"camera","required":true}
   ]
 }
 ```
 
-Before enabling the profile in production, confirm read permissions, retention/size limits and the remaining diagnostic items. The firmware must keep `/data/camera` dedicated to product diagnostics; the application pulls its entire contents without filtering filenames or extensions. `/var/log` is a possible source, but do not recursively pull it wholesale without privacy review and an explicit allowlist. Optional additional diagnostics: `uname -a`, `df -h`, `free -m`, bounded `journalctl -b --no-pager -n <approved-limit>`. Restrict commands to known approved read-only operations; do not accept arbitrary customer shell input. The product diagnostic directory and approved system outputs must not contain images/video, encryption keys, credentials or unrelated personal data. Review the device logging policy for sensitive content before release; do not claim that recursive pull performs content redaction.
+The user-confirmed three-pull profile is enabled for collection. Verify device read permissions and retention/size limits during release qualification; additional commands are not part of the default profile. The firmware must keep `/data/camera` dedicated to product diagnostics; the application pulls its entire contents without filtering filenames or extensions. `/var/log` is a possible source, but do not recursively pull it wholesale without privacy review and an explicit allowlist. Optional additional diagnostics: `uname -a`, `df -h`, `free -m`, bounded `journalctl -b --no-pager -n <approved-limit>`. Restrict commands to known approved read-only operations; do not accept arbitrary customer shell input. The product diagnostic directory and approved system outputs must not contain images/video, encryption keys, credentials or unrelated personal data. Review the device logging policy for sensitive content before release; do not claim that recursive pull performs content redaction.
 
 Example pull:
 
 ```bash
-adb -s <serial> pull /data/camera <local-workspace>/camera
 adb -s <serial> pull /etc/aerora-version <local-workspace>/device/aerora-version
+adb -s <serial> pull /etc/gimbal-version <local-workspace>/device/gimbal-version
+adb -s <serial> pull /data/camera <local-workspace>/camera
 ```
 
 Create required local parent directories, leaving the `camera` destination absent before the directory pull so the archive contains `camera/<device-relative-path>` rather than `camera/camera/...`. A failed or incomplete required directory pull must block publication rather than silently omit files. Set bounded per-operation timeouts, size limits and available disk-space checks. If file size is unknown use indeterminate progress. Record failure reason in manifest and local tool log; do not include secrets in tool logs.
@@ -363,12 +366,11 @@ Filename example: `SAMO_SN123456_v1.6.4_20261201_114300.zip` (illustrative seria
 SAMO_SN123456_v1.6.4_20261201_114300.zip
 ├── manifest.json
 ├── device/aerora-version
+├── device/gimbal-version
 ├── camera/
 │   ├── log/...
 │   ├── usb_disconnect.log
 │   └── ...
-├── system/dmesg.txt
-├── system/failed_services.txt
 └── tool/collection.log
 ```
 

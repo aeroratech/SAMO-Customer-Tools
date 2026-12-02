@@ -1,6 +1,6 @@
 {
-    "approved": false,
-    "profileVersion": 2,
+    "approved": true,
+    "profileVersion": 3,
     "maxCollectionBytes": 200000000,
     "operationTimeoutMs": 60000,
     "items": [
@@ -12,30 +12,18 @@
             "required": true
         },
         {
+            "id": "gimbal-version",
+            "type": "pull",
+            "remote": "/etc/gimbal-version",
+            "local": "device/gimbal-version",
+            "required": true
+        },
+        {
             "id": "camera",
             "type": "pull",
             "remote": "/data/camera",
             "local": "camera",
             "required": true
-        },
-        {
-            "id": "kernel",
-            "type": "shell",
-            "args": [
-                "dmesg"
-            ],
-            "local": "system/dmesg.txt",
-            "required": false
-        },
-        {
-            "id": "services",
-            "type": "shell",
-            "args": [
-                "systemctl",
-                "--failed"
-            ],
-            "local": "system/failed_services.txt",
-            "required": false
         }
     ]
 }

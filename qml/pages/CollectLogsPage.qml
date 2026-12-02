@@ -114,7 +114,7 @@ ScrollView {
             Layout.maximumWidth: Theme.px(750)
             color: Theme.secondaryText
             font.pixelSize: Theme.px(12)
-            text: qsTr("The complete camera log folder and approved system diagnostics will be included. Device settings are not changed.")
+            text: qsTr("Both version files and the complete camera log folder will be included. Device settings are not changed.")
             wrapMode: Text.WordWrap
         }
         SurfaceCard {

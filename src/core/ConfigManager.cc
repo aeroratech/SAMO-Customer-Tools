@@ -31,7 +31,8 @@ bool ConfigManager::safeRelativePath(const QString& path)
 
 bool ConfigManager::allowedPullPath(const QString& path)
 {
-    return path == QStringLiteral("/etc/aerora-version") || path == QStringLiteral("/data/camera");
+    return path == QStringLiteral("/etc/aerora-version") || path == QStringLiteral("/etc/gimbal-version") ||
+           path == QStringLiteral("/data/camera");
 }
 
 bool ConfigManager::allowedCommand(const QStringList& args)
