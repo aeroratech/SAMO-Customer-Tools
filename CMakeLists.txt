@@ -90,6 +90,12 @@ if(BUILD_TESTING)
     set_tests_properties(samo-git-version PROPERTIES TIMEOUT 30)
     add_test(NAME samo-core COMMAND samo-tests -v1
         -o "${CMAKE_CURRENT_BINARY_DIR}/samo-core-results.txt,txt" -o "-,txt")
+    add_test(NAME samo-installed-workflow COMMAND "${CMAKE_COMMAND}"
+        "-DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DBUILD_CONFIG=$<CONFIG>"
+        "-DRUNTIME_DIR=$<TARGET_FILE_DIR:samo-customer-tools>"
+        "-DAPP_FILENAME=$<TARGET_FILE_NAME:samo-customer-tools>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/TestInstalledWorkflow.cmake")
     add_test(NAME samo-qml-startup COMMAND samo-customer-tools --smoke-test)
     add_test(NAME samo-qml-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test)
     add_test(NAME samo-qml-slow-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-start-delay-ms 2500)
@@ -101,7 +107,7 @@ if(BUILD_TESTING)
     if(WIN32)
         set(SAMO_TEST_PLATFORM windows)
     endif()
-    set_tests_properties(samo-core samo-qml-startup samo-qml-workflow samo-qml-slow-workflow samo-qml-compact samo-qml-scaled-compact samo-qml-scaled-compact-200 samo-qml-reduced-motion PROPERTIES
+    set_tests_properties(samo-core samo-installed-workflow samo-qml-startup samo-qml-workflow samo-qml-slow-workflow samo-qml-compact samo-qml-scaled-compact samo-qml-scaled-compact-200 samo-qml-reduced-motion PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software" TIMEOUT 30)
     set_tests_properties(samo-qml-scaled-compact PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=1.5")

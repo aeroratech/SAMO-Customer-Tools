@@ -152,6 +152,8 @@ int main(int argc, char** argv)
                                      smokeOutput ? smokeOutput->path() : QString());
     qmlRegisterSingletonInstance("SAMO.Backend", 1, 0, "AppController", &controller);
     QQmlApplicationEngine engine;
+    // Resolve the SAMO qmldir embedded under RESOURCE_PREFIX, including installed builds.
+    engine.addImportPath(QStringLiteral("qrc:/"));
     const QUrl url(QStringLiteral("qrc:/SAMO/qml/Main.qml"));
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreated, &app,

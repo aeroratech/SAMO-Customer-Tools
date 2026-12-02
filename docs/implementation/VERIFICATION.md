@@ -224,3 +224,22 @@ compilation, installation and clean Windows qualification require a Windows run.
 
 References: [Windows 2022 runner software](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md),
 [Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).
+
+## 2026-12-02: Installed QML module lookup regression
+
+Windows run [46794749388](https://github.com/aeroratech/SAMO-Customer-Tools/actions/runs/46794749388)
+passed the build-tree CTest suite, then the deployed workflow exited with code 6.
+Its application.log reported Theme is not defined and Theme.px is not a function;
+the resulting collapsed window failed the layout check at workflow step zero.
+The executable's SAMO module was embedded below qrc:/SAMO, but the engine had not
+added qrc:/ to its import paths. Build-tree disk metadata masked this omission.
+
+A new samo-installed-workflow CTest installs to an isolated directory and runs
+the same demo workflow there. Before the fix it reproduced exit code 6 and the
+same Theme errors on the development host. Explicitly registering the embedded
+resource import root fixed the isolated run. Native dependencies may remain on
+PATH in this regression; the Windows deployment test still checks the fully
+staged package with the development dependency paths removed.
+
+All ten development-host CTest tests passed, including the isolated installed
+workflow. Windows deployment validation remains a CI check.
