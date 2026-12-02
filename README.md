@@ -83,7 +83,8 @@ compiles `installer/setup.iss` with the runner's Inno Setup compiler and generat
 a SHA-256 checksum. Download
 `Samo-Customer-Tools-v<version>-Installer` for the `.exe`
 installer and its `.sha256` file. The installer uses the same Git-derived version
-as the application, installs into Program Files, and creates a demo shortcut.
+as the application, installs into Program Files, and creates Start menu and
+desktop shortcuts. Development shortcuts launch the demo workflow.
 The installed product name, default directory and Start menu group are always
 `SAMO Customer Tools`. Installer filenames use
 `SAMO_Customer_Tools_v<version>.exe`, without a build-flavor suffix.

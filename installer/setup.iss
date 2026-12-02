@@ -27,7 +27,9 @@ Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 [Icons]
 #ifdef Production
 Name: "{group}\SAMO Customer Tools"; Filename: "{app}\samo-customer-tools.exe"
+Name: "{autodesktop}\SAMO Customer Tools"; Filename: "{app}\samo-customer-tools.exe"; WorkingDir: "{app}"
 #else
 Name: "{group}\SAMO Customer Tools (Demo)"; Filename: "{app}\samo-customer-tools.exe"; Parameters: "--demo"
+Name: "{autodesktop}\SAMO Customer Tools (Demo)"; Filename: "{app}\samo-customer-tools.exe"; Parameters: "--demo"; WorkingDir: "{app}"
 #endif
 ; No driver installation at setup, no uninstall driver deletion, no removal of Documents logs.
