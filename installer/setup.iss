@@ -1,4 +1,5 @@
-; Run deploy.ps1 first. Production mode requires the release qualification marker.
+; Run deploy.ps1 first. CMake stages the version generated from Git history.
+#include "..\dist\stage\version.iss"
 #ifndef Production
   #define PackageSuffix "_Development"
 #else
@@ -10,11 +11,12 @@
 [Setup]
 AppId={{B6282444-7CF1-49C2-A3AE-28B96077F51A}
 AppName=SAMO Customer Tools{#PackageSuffix}
-AppVersion=1.0.0
+AppVersion={#SamoVersion}
+VersionInfoVersion={#SamoVersion}.0
 DefaultDirName={autopf}\SAMO Customer Tools{#PackageSuffix}
 DefaultGroupName=SAMO Customer Tools{#PackageSuffix}
 OutputDir=..\dist
-OutputBaseFilename=SAMO_Customer_Tools_v1.0.0_Windows_x64{#PackageSuffix}
+OutputBaseFilename=SAMO_Customer_Tools_v{#SamoVersion}_Windows_x64{#PackageSuffix}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin

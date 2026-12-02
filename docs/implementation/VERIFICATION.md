@@ -149,3 +149,19 @@ The workflow uploads core progress and application logs alongside CTest diagnost
 Host verification after the fix: CMake build and 4/4 CTest suites passed, including
 the delayed workflow; clang-format, actionlint and git diff checks passed. The
 30-second outer CTest limit was retained. Windows rerun results are not yet verified.
+
+## 2026-12-02: Git-derived software version
+
+The annotated `v1.0` release anchor was created at `35879e0` and pushed to origin.
+Versions now use `<major>.<minor>.<commits since anchor>`, with `v` prefixed only
+for display. CMake supplies the version to the application, manifest and support
+message; QML reads Qt.application.version. Windows RC metadata and staged Inno
+Setup version definitions use that same value. CI checks out complete history
+and tags, then names the development artifact using the generated version.
+
+A CMake/Git fixture verifies exact tags, successive commits, a new minor anchor,
+unrelated/patch/prerelease tags, Windows component overflow, shallow checkouts
+and missing project Git metadata. A runtime test checks the generated format and
+support message; QML smoke checks the displayed header against applicationVersion.
+CMake tracks Git refs so a new commit updates the next incremental build without
+requiring manual cache edits. Source builds require a full Git checkout with tags.

@@ -142,8 +142,10 @@ int main(int argc, char** argv)
                 const auto root = engine.rootObjects().first();
                 const auto consent = root->findChild<QObject*>(QStringLiteral("sharingConsent"));
                 const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
-                if (!consent || !draft || consent->property("checked").toBool() ||
-                    draft->property("enabled").toBool()) {
+                const auto versionLabel = root->findChild<QObject*>(QStringLiteral("applicationVersion"));
+                if (!consent || !draft || !versionLabel ||
+                    versionLabel->property("text").toString() != QStringLiteral("v") + app.applicationVersion() ||
+                    consent->property("checked").toBool() || draft->property("enabled").toBool()) {
                     finishSmoke(5);
                     return;
                 }

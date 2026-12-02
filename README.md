@@ -8,6 +8,37 @@ Read [AGENTS.md](AGENTS.md) and the local [coding style guide](CODING_STYLE.md)
 before changing code. This project follows the Samo Customer Tools conventions
 with the project-specific adaptations documented in AGENTS.md.
 
+## Version numbering
+
+The software version is generated from the nearest reachable release anchor tag
+and the number of commits since that tag:
+
+```text
+v<major>.<minor> tag + N later commits → <major>.<minor>.<N>
+v1.0 at the tagged commit             → 1.0.0
+v1.0 with one later commit            → 1.0.1
+v1.1 at a new release anchor           → 1.1.0
+```
+
+The UI prefixes the numeric version with `v`. The application, log manifest,
+support message, Windows executable metadata and installer all use the same
+CMake-generated version. Generated `version.txt` and `version.iss` are installed
+beside the executable; Inno Setup reads the staged version instead of a constant.
+Release anchor tags must use `v<major>.<minor>`; unrelated tags are ignored.
+Version components must fit Windows metadata fields (0–65535).
+
+A complete Git checkout with release tags is required to configure. For an
+existing shallow checkout, run `git fetch --unshallow --tags` first. GitHub Actions
+fetches full history and tags. New commits, branch changes and fetched tags cause
+CMake to recompute the version on the next build. Uncommitted edits do not increase
+the count. The `v1.0` anchor was created
+at commit `35879e0`. Create future release anchors with an annotated tag:
+
+```sh
+git tag -a v1.1 -m "Release v1.1"
+git push origin v1.1
+```
+
 ## Windows build and launch
 
 Install CMake 3.21 or newer, Ninja, Visual Studio 2022 MSVC x64 tools, the Windows SDK,
@@ -48,7 +79,7 @@ packages and Qt downloads are cached; action implementations are pinned to commi
 The job configures and builds the existing Windows CMake preset, runs all CTest
 suites, stages runtime dependencies with `installer/deploy.ps1`, and smoke-tests
 the staged demo with development dependency directories removed from PATH.
-Download `Samo-Customer-Tools-Windows-x64-Development` from the completed run's
+Download `Samo-Customer-Tools-v<version>-Windows-x64-Development` from the completed run's
 artifacts, extract it, and launch `samo-customer-tools.exe --demo`. Build and test
 diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.

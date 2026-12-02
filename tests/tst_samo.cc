@@ -4,6 +4,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QtTest>
@@ -64,6 +65,14 @@ private slots:
     void archiveRoundTrip();
     void archiveRejectsSymlinks();
     void demoWorkflow();
+
+    void generatedToolVersion()
+    {
+        const auto version = QStringLiteral(SAMO_VERSION);
+        QVERIFY(QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(version).hasMatch());
+        EmailRequest request;
+        QVERIFY(EmailManager::body(request).contains(QStringLiteral("Customer Tools Version: ") + version));
+    }
 
     void emailValidation()
     {

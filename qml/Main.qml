@@ -206,7 +206,8 @@ ApplicationWindow {
                 }
                 Label {
                     color: Theme.muted
-                    text: "v1.0.0"
+                    objectName: "applicationVersion"
+                    text: "v" + Qt.application.version
                 }
             }
         }

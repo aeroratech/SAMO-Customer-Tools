@@ -31,6 +31,7 @@ jobs:
             - name: Check out source
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
               with:
+                  fetch-depth: 0
                   persist-credentials: false
 
             - name: Set up MSVC x64
@@ -82,7 +83,12 @@ jobs:
                   if ($LASTEXITCODE -ne 0) { throw 'vcpkg dependency installation failed' }
 
             - name: Configure
-              run: cmake --preset windows-msvc-release
+              id: configure
+              run: |
+                  cmake --preset windows-msvc-release
+                  if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed' }
+                  $version = (Get-Content 'build/windows-release/version.txt' -Raw).Trim()
+                  "version=$version" >> $env:GITHUB_OUTPUT
 
             - name: Build
               run: cmake --build --preset windows-msvc-release --parallel 4
@@ -113,7 +119,7 @@ jobs:
             - name: Upload development package
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: Samo-Customer-Tools-Windows-x64-Development
+                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Development
                   path: dist/stage/
                   if-no-files-found: error
                   retention-days: 14

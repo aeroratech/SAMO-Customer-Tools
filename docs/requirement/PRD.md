@@ -1,6 +1,7 @@
 # SAMO Customer Tools — Coding Plan
 
-**Target release:** v1.0.0  
+**Target release anchor:** v1.0 (software build version: 1.0.N)
+
 **Status:** Implementation specification for Codex  
 **Platform:** Windows 10 / Windows 11 x64 only  
 **UI language:** English  
@@ -356,6 +357,13 @@ Recipient must be supplied by the project owner; empty value blocks email draft 
 
 ## 8. Build, packaging and installation
 
+Software versions are generated from the nearest reachable `v<major>.<minor>`
+release tag and the number of commits after it: `v1.0` plus N commits produces
+`1.0.N` (displayed as `v1.0.N` in the UI). The tagged commit is `1.0.0`.
+Use the same generated version for the application, manifest, support email,
+Windows file metadata and installer. CI must fetch complete history and tags;
+missing or shallow Git metadata must fail configuration rather than invent a version.
+
 Provide a Windows x64 CMake preset and README instructions for Qt/MSVC setup. Example build flow (actual preset paths depend on developer environment):
 
 ```powershell
@@ -364,7 +372,7 @@ cmake --build --preset windows-msvc-release
 ctest --preset windows-msvc-release
 ```
 
-Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v1.0.0_Windows_x64.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
+Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v<generated-version>_Windows_x64.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
 
 ## 9. Implementation sequence for Codex
 
