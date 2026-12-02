@@ -283,28 +283,11 @@ void ApplicationController::_resolveDevice(int index, bool userSelection)
         return;
     }
     const auto candidate = _devices.at(index).toMap();
-    const auto serial = candidate.value(QStringLiteral("serial")).toString();
-    if (_page > 0 && !_retrySerial.isEmpty() && serial != _retrySerial) {
-        _deviceStatus(QStringLiteral("UnsupportedDevice"),
-                      tr("A different camera is connected. Reconnect the original device or return to Connect."));
-        return;
-    }
-    const auto previousSerial = hasArchive() ? _archiveDevice.serial : _device.serial;
-    if (_page == 0 && ((!previousSerial.isEmpty() && previousSerial != serial) ||
-                       (!_retrySerial.isEmpty() && _retrySerial != serial))) {
-        _archivePath.clear();
-        _archiveDevice = {};
-        _sharingConsent = false;
-        _emailState = QStringLiteral("Ready");
-        _retrySerial.clear();
-        _collectionState = QStringLiteral("Idle");
-    }
     _request = 0;
     _adbStage = AdbStage::None;
     _adb.cancel();
     _selected = index;
     _device = {};
-    _device.serial = serial;
     _device.usbPath = candidate.value(QStringLiteral("id")).toString();
     if (candidate.value(QStringLiteral("driverMissing")).toBool()) {
         _deviceStatus(QStringLiteral("DriverMissing"), tr("SAMO USB detected. The approved ADB driver is required."));
@@ -336,52 +319,67 @@ void ApplicationController::_onAdb(quint64 id, bool ok, const QByteArray& output
     }
     if (_adbStage == AdbStage::Listing) {
         _adbStage = AdbStage::None;
-        int matchingSerials = 0;
-        for (const auto& value : _devices) {
-            if (value.toMap().value(QStringLiteral("serial")).toString() == _device.serial) {
-                ++matchingSerials;
-            }
-        }
-        if (_device.serial.isEmpty() || matchingSerials != 1) {
-            _deviceStatus(QStringLiteral("UsbDetected"), tr("SAMO USB detected, but its serial number cannot be "
-                                                            "matched uniquely. Check the USB connection and retry."));
+        if (_selected < 0 || _selected >= _devices.size()) {
+            _deviceStatus(QStringLiteral("Disconnected"), tr("Waiting for SAMO device..."));
             return;
         }
-        QString state;
-        bool usb = false;
-        int matchingTransports = 0;
+        QStringList online;
+        bool unauthorized = false;
+        bool offline = false;
         for (const auto& line : QString::fromUtf8(output).split(QLatin1Char('\n'))) {
             const auto columns = line.simplified().split(QLatin1Char(' '));
-            if (columns.size() >= 2 && columns.first() == _device.serial) {
-                ++matchingTransports;
-                state = columns.at(1);
-                usb = AdbManager::matchesUsbTransport(line, _device.serial,
-#ifdef Q_OS_WIN
-                                                      !_device.usbPath.isEmpty()
-#else
-                                                      false
-#endif
-                );
+            if (columns.size() < 2) {
+                continue;
+            }
+            const auto serial = columns.first();
+            if (serial.isEmpty() || serial.contains(QLatin1Char(':')) ||
+                serial.startsWith(QStringLiteral("emulator-")) ||
+                serial.contains(QStringLiteral("._adb-tls-connect."))) {
+                continue;
+            }
+            const auto state = columns.at(1);
+            if (state == QStringLiteral("device")) {
+                online.append(serial);
+            } else if (state == QStringLiteral("unauthorized")) {
+                unauthorized = true;
+            } else if (state == QStringLiteral("offline")) {
+                offline = true;
             }
         }
-        if (matchingTransports > 1) {
-            _deviceStatus(QStringLiteral("UsbDetected"), tr("Multiple connections use the same device serial. "
-                                                            "Disconnect the extra device or connection and retry."));
+        if (online.size() > 1) {
+            _deviceStatus(QStringLiteral("UsbDetected"),
+                          tr("Multiple ADB devices are connected. Disconnect the other devices and retry."));
             return;
         }
-        if (state == QStringLiteral("unauthorized")) {
-            _deviceStatus(QStringLiteral("AdbUnauthorized"), tr("Allow USB debugging on the SAMO device, then retry."));
+        if (online.isEmpty()) {
+            if (unauthorized) {
+                _deviceStatus(QStringLiteral("AdbUnauthorized"),
+                              tr("Allow USB debugging on the SAMO device, then retry."));
+            } else if (offline) {
+                _deviceStatus(QStringLiteral("AdbOffline"), tr("ADB is offline. Reconnect the data cable and retry."));
+            } else {
+                _deviceStatus(QStringLiteral("AdbConnecting"),
+                              tr("SAMO USB detected. Waiting for ADB to detect the device."));
+            }
             return;
         }
-        if (state == QStringLiteral("offline")) {
-            _deviceStatus(QStringLiteral("AdbOffline"), tr("ADB is offline. Reconnect the data cable and retry."));
+        const auto serial = online.first();
+        if (_page > 0 && !_retrySerial.isEmpty() && serial != _retrySerial) {
+            _deviceStatus(QStringLiteral("UnsupportedDevice"),
+                          tr("A different camera is connected. Reconnect the original device or return to Connect."));
             return;
         }
-        if (state != QStringLiteral("device") || !usb) {
-            _deviceStatus(QStringLiteral("AdbConnecting"),
-                          tr("Waiting for a matching USB ADB transport. Check the cable and power."));
-            return;
+        const auto previousSerial = hasArchive() ? _archiveDevice.serial : _device.serial;
+        if (_page == 0 && ((!previousSerial.isEmpty() && previousSerial != serial) ||
+                           (!_retrySerial.isEmpty() && _retrySerial != serial))) {
+            _archivePath.clear();
+            _archiveDevice = {};
+            _sharingConsent = false;
+            _emailState = QStringLiteral("Ready");
+            _retrySerial.clear();
+            _collectionState = QStringLiteral("Idle");
         }
+        _device.serial = serial;
         const auto profile = _config.deviceProfile();
         _device.product = profile.value(QStringLiteral("product")).toString();
         _device.brand = profile.value(QStringLiteral("brand")).toString();

@@ -24,8 +24,6 @@ signals:
     void discoveryFailed(const QString& message);
 
 private:
-    friend class SamoTest;
-
     struct ScanResult
     {
         QVariantList devices;
@@ -33,7 +31,6 @@ private:
     };
 
     static ScanResult _enumerate(const QJsonObject& profile);
-    static QVariantMap _nativeCandidate(const QString& instance, const QJsonObject& profile);
     QFutureWatcher<ScanResult> _scan;
     QTimer _poll, _debounce;
     QJsonObject _profile;

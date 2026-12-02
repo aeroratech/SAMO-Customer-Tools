@@ -11,11 +11,11 @@ separate. No USB interface is claimed or detached and no firmware is modified.
    enable flag. Validate malformed/duplicate identifiers without requiring an
    unconfirmed ADB interface number for read-only connection.
 2. Enumerate libusb descriptors on a worker and filter by the accepted IDs.
-   Retrieve physical serials where available; use Windows physical USB devnodes
-   to correlate serials when descriptor access is unavailable. Never infer a
-   device from an unrelated ADB entry or from the completion of an animation.
-3. Run bundled adb devices -l asynchronously. Require the exact physical serial
-   and device status. Keep unauthorized/offline/absent/ambiguous states distinct,
+   Do not open interfaces or require physical serial/PnP correlation.
+3. Run bundled adb devices -l asynchronously. With a matching USB candidate,
+   require one online device entry and retain its ADB serial. USB/PnP serial
+   equality, usb: devpaths and product labels are not connection requirements.
+   Keep unauthorized/offline/absent/multiple-online states distinct,
    handle unplug/replug, reject network/emulator transports and stale results.
    Connection does not depend on reading the firmware version file in this step.
 4. Make installed shortcuts start the real workflow. Keep demo explicit; update
@@ -27,7 +27,7 @@ separate. No USB interface is claimed or detached and no firmware is modified.
 ## Files
 
 - ConfigManager and config/devices.json: connection and PID-list validation.
-- UsbManager: asynchronous libusb enumeration and physical serial correlation.
+- UsbManager: asynchronous libusb VID/PID enumeration.
 - ApplicationController/AdbManager: connection transitions and bounded ADB listing.
 - tests/tst_samo.cc and fake_adb.cc: connection regressions without customer USB.
 - ConnectPage, installer scripts, workflow and docs: real startup and UI contract.

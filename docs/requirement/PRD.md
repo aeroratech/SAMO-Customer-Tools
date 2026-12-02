@@ -81,10 +81,10 @@ Animate the plug moving toward the port and a subtle blue pulse along the cable 
 **Behavior:**
 
 1. Start monitoring USB on application launch; enumerate existing devices immediately.
-2. Enumerate with libusb on a worker and accept VID `0x05C6` with PID `0x901D` or `0x901E`. Use Windows physical USB devnodes to resolve serial numbers without claiming the ADB interface.
-3. Query bundled `adb devices -l` and correlate the selected physical USB serial with the listing. Only state `device` confirms the connection; unauthorized, offline, absent and ambiguous transports keep Next disabled. Never accept a network or emulator entry as the selected USB camera.
+2. Enumerate with libusb on a worker and accept VID `0x05C6` with PID `0x901D` or `0x901E`. USB discovery only checks descriptors; do not require Windows USB serial resolution.
+3. Query bundled `adb devices -l`. After USB VID/PID discovery succeeds, a single online `device` entry confirms connection. Use its ADB-reported serial for subsequent commands. Do not compare it with a USB/PnP serial, require a usb: field, or check the product field. Unauthorized, offline, absent and multiple online entries keep Next disabled. Network and emulator entries do not qualify for this USB workflow.
 4. Normal installed shortcuts start this real connection flow. Demo mode is explicit through `--demo`. Connection-only enablement does not approve log access or driver installation. Driver-installation work remains dependent on a supplied signed package.
-5. Show the detected serial and enable Next after both USB and ADB checks pass. Firmware identity and version reads are a later step; do not require `/etc/aerora-version` to establish the initial connection or fabricate a firmware value. Multiple candidates require explicit selection; duplicate/unknown serials must not qualify.
+5. Show the detected serial and enable Next after both USB and ADB checks pass. Firmware identity and version reads are a later step; do not require `/etc/aerora-version` to establish the initial connection or fabricate a firmware value. Multiple candidates require explicit selection; multiple online ADB devices must not be selected automatically.
 6. Update status after disconnect/reconnect. Troubleshooting must distinguish cable/power, missing driver, unauthorized/offline ADB, unsupported device and installation failures.
 
 ### 2.2 Step 2 — Collect Logs
@@ -275,13 +275,14 @@ The connection profile retains VID `0x05C6` and accepts the requested PIDs
 checks; `productionConfirmed`, driver approval and log approval remain false.
 A known ADB interface number is not required for this read-only connection step.
 Full firmware identity, interface mapping and production release qualification
-remain separate. VID/PID matching alone must never set Connected: the same
-physical serial must also appear online in the bundled ADB listing.
+remain separate. Connection requires a matching USB VID/PID and one online entry
+in the bundled ADB listing. USB and ADB serial equality is not required. Preserve
+the serial reported by ADB exactly for all later -s commands.
 
 ### 5.2 Driver management
 
-Use libusb descriptors as the primary VID/PID gate. Windows SetupAPI supplements
-physical serial resolution only for matching libusb-confirmed VID/PID pairs.
+Use libusb descriptors as the VID/PID gate. Serial numbers and product labels
+come from ADB only when needed; PnP serial correlation is not part of discovery.
 Never claim/detach an interface or change configuration to perform discovery.
 Keep enumeration off the UI thread, debounce notifications and poll for recovery.
 A future driver-management step may inspect Windows driver/problem status, but

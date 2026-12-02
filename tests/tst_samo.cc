@@ -118,14 +118,6 @@ void SamoTest::usbConnectionIds()
     QVERIFY(UsbManager::matchesDevice(0x05C6, 0x901E, profile));
     QVERIFY(!UsbManager::matchesDevice(0x05C7, 0x901D, profile));
     QVERIFY(!UsbManager::matchesDevice(0x05C6, 0x901F, profile));
-    const auto device = UsbManager::_nativeCandidate(QStringLiteral("USB\\VID_05C6&PID_901E\\REAL001"), profile);
-    QCOMPARE(device.value(QStringLiteral("serial")).toString(), QStringLiteral("REAL001"));
-    QCOMPARE(device.value(QStringLiteral("pid")).toUInt(), uint(0x901E));
-    QVERIFY(UsbManager::_nativeCandidate(QStringLiteral("USB\\VID_05C6&PID_901D&MI_00\\REAL001"), profile).isEmpty());
-    QVERIFY(UsbManager::_nativeCandidate(QStringLiteral("USB\\VID_05C7&PID_901E\\REAL001"), profile).isEmpty());
-    const auto generated = UsbManager::_nativeCandidate(QStringLiteral("USB\\VID_05C6&PID_901D\\6&1234&0&2"), profile);
-    QVERIFY(!generated.isEmpty());
-    QVERIFY(generated.value(QStringLiteral("serial")).toString().isEmpty());
 }
 
 void SamoTest::realAdbConnectionWorkflow()
@@ -147,13 +139,15 @@ void SamoTest::realAdbConnectionWorkflow()
                                   + QStringLiteral(".exe")
 #endif
         ;
-    const auto candidate = UsbManager::_nativeCandidate(QStringLiteral("USB\\VID_05C6&PID_901E\\REAL001"),
-                                                        controller._config.deviceProfile());
+    const QVariantMap candidate{{QStringLiteral("id"), QStringLiteral("USB:1:2")},
+                                {QStringLiteral("vid"), 0x05C6},
+                                {QStringLiteral("pid"), 0x901E}};
     controller._onDevices({candidate});
     QTRY_COMPARE(controller.deviceState(), QStringLiteral("Connected"));
     QVERIFY(controller.canNext());
     QVERIFY(!controller.demo());
     QVERIFY(controller.firmware().isEmpty());
+    QCOMPARE(controller.serial(), QStringLiteral("REAL001"));
     QFile log(calls);
     QVERIFY(log.open(QIODevice::ReadOnly));
     QCOMPARE(log.readAll(), QByteArray("devices -l\n"));
@@ -161,7 +155,7 @@ void SamoTest::realAdbConnectionWorkflow()
     QCOMPARE(controller.deviceState(), QStringLiteral("Disconnected"));
     QVERIFY(!controller.canNext());
     auto other = candidate;
-    other.insert(QStringLiteral("id"), QStringLiteral("USB\\VID_05C6&PID_901D\\OTHER001"));
+    other.insert(QStringLiteral("id"), QStringLiteral("USB:1:3"));
     other.insert(QStringLiteral("serial"), QStringLiteral("OTHER001"));
     controller._onDevices({candidate, other});
     QCOMPARE(controller.deviceState(), QStringLiteral("UsbDetected"));
@@ -169,11 +163,6 @@ void SamoTest::realAdbConnectionWorkflow()
     QVERIFY(!controller.canNext());
     controller.selectDevice(0);
     QTRY_COMPARE(controller.deviceState(), QStringLiteral("Connected"));
-    auto duplicate = candidate;
-    duplicate.insert(QStringLiteral("id"), QStringLiteral("USB:second-camera"));
-    controller._onDevices({candidate, duplicate});
-    QTRY_COMPARE(controller.deviceState(), QStringLiteral("UsbDetected"));
-    QVERIFY(!controller.canNext());
     controller._onDevices({});
     controller._onAdb(999, true, QByteArray("REAL001 device usb:1-2\n"), {});
     QCOMPARE(controller.deviceState(), QStringLiteral("Disconnected"));
@@ -185,12 +174,17 @@ void SamoTest::realConnectionStates_data()
     QTest::addColumn<QString>("expectedState");
     QTest::newRow("online USB") << QByteArray("List of devices attached\r\nREAL001 device usb:1-2 product:SAMO\r\n")
                                 << QStringLiteral("Connected");
+    QTest::newRow("plain online entry") << QByteArray("TEST375cc0000000000 device\n") << QStringLiteral("Connected");
+    QTest::newRow("reported device")
+        << QByteArray(
+               "TEST375cc0000000000 device usb:1-2.1 product:qrb5165-qti-distro-ubuntu-fullstack-perf transport_id:1\n")
+        << QStringLiteral("Connected");
     QTest::newRow("duplicate ADB serial")
         << QByteArray("REAL001 device usb:1-2\nREAL001 device usb:1-3\n") << QStringLiteral("UsbDetected");
     QTest::newRow("unauthorized") << QByteArray("REAL001 unauthorized usb:1-2\n") << QStringLiteral("AdbUnauthorized");
     QTest::newRow("offline") << QByteArray("REAL001 offline usb:1-2\n") << QStringLiteral("AdbOffline");
     QTest::newRow("not listed") << QByteArray("List of devices attached\n") << QStringLiteral("AdbConnecting");
-    QTest::newRow("different serial") << QByteArray("OTHER001 device usb:1-2\n") << QStringLiteral("AdbConnecting");
+    QTest::newRow("different serial") << QByteArray("OTHER001 device usb:1-2\n") << QStringLiteral("Connected");
     QTest::newRow("network only") << QByteArray("192.168.1.2:5555 device product:SAMO\n")
                                   << QStringLiteral("AdbConnecting");
 }
@@ -289,17 +283,19 @@ void SamoTest::adbTransportAndCancellation()
 void SamoTest::switchingDeviceClearsRetry()
 {
     QTemporaryDir output;
-    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
-    controller.setDemoConnected(true);
-    controller.next();
-    controller.collectLogs();
-    controller.cancel();
-    controller.back();
+    ApplicationController controller(false, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    controller._adb._executable = QCoreApplication::applicationDirPath() + QStringLiteral("/samo-fake-adb")
+#ifdef Q_OS_WIN
+                                  + QStringLiteral(".exe")
+#endif
+        ;
+    controller._retrySerial = QStringLiteral("DEVICE-A");
+    controller._collectionState = QStringLiteral("Failed");
+    controller._onDevices({QVariantMap{{QStringLiteral("id"), QStringLiteral("USB:1:2")}}});
     QVERIFY(!controller._retrySerial.isEmpty());
-    controller._onDevices({QVariantMap{{QStringLiteral("id"), QStringLiteral("device-b")},
-                                       {QStringLiteral("serial"), QStringLiteral("DEVICE-B")}}});
+    QTRY_COMPARE(controller.deviceState(), QStringLiteral("Connected"));
     QVERIFY(controller._retrySerial.isEmpty());
-    QCOMPARE(controller._device.serial, QStringLiteral("DEVICE-B"));
+    QCOMPARE(controller.serial(), QStringLiteral("REAL001"));
 }
 
 void SamoTest::archiveExport()
@@ -328,8 +324,14 @@ void SamoTest::archiveExport()
 void SamoTest::deferredUsbRecovery()
 {
     QTemporaryDir output;
-    ApplicationController controller(true, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
-    controller.setDemoConnected(true);
+    ApplicationController controller(false, QStringLiteral(SAMO_SOURCE_DIR "/config"), output.path());
+    controller._adb._executable = QCoreApplication::applicationDirPath() + QStringLiteral("/samo-fake-adb")
+#ifdef Q_OS_WIN
+                                  + QStringLiteral(".exe")
+#endif
+        ;
+    controller._onDevices({QVariantMap{{QStringLiteral("id"), QStringLiteral("USB:1:2")}}});
+    QTRY_COMPARE(controller.deviceState(), QStringLiteral("Connected"));
     const auto candidates = controller.devices();
     controller._busy = true;
     controller._collectionState = QStringLiteral("Archiving");
@@ -337,8 +339,9 @@ void SamoTest::deferredUsbRecovery()
     controller._onDevices(candidates);
     controller._busy = false;
     controller._recoverUsb();
-    QCOMPARE(controller._device.serial, QStringLiteral("DEMO-SAMO-001"));
     QVERIFY(!controller._usbRefreshPending);
+    QTRY_COMPARE(controller.deviceState(), QStringLiteral("Connected"));
+    QCOMPARE(controller.serial(), QStringLiteral("REAL001"));
 }
 
 void SamoTest::reservedMetadataPaths()

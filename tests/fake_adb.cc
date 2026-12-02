@@ -18,7 +18,8 @@ int main(int argc, char** argv)
     if (args.contains(QStringLiteral("devices"))) {
         QFile out;
         out.open(stdout, QIODevice::WriteOnly);
-        out.write("List of devices attached\nREAL001 device usb:1-2 product:SAMO\nNETWORK device product:SAMO\n");
+        out.write(
+            "List of devices attached\nREAL001 device usb:1-2 product:SAMO\n192.168.1.2:5555 device product:SAMO\n");
         return 0;
     }
     if (args.contains(QStringLiteral("COLLECT")) || args.contains(QStringLiteral("REQUIRED-FAIL"))) {

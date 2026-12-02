@@ -361,3 +361,18 @@ The first prerequisite installer compilation failed at the included code file's
 first line because it used an Inno section-style semicolon comment inside Pascal
 code. The comment now uses Pascal // syntax. PowerShell/YAML validation does not
 validate Pascal; actual ISCC compilation remains the required check.
+
+## 2026-12-02: Simplified USB/ADB matching
+
+The owner clarified that connection needs only a matching libusb VID/PID and an
+online ADB entry. Removed USB/PnP serial correlation and USB string reads. The
+controller now stores the online ADB serial exactly; it does not require usb:
+or product fields. Multiple online entries are not chosen automatically, and
+unauthorized/offline/missing entries remain separate states.
+
+A regression using the reported qrb5165 listing format with a synthetic serial
+and a plain serial/device row
+failed under the old matching rules, then passed after simplification. Recovery
+and retry tests now exercise an explicit fake ADB process rather than relying
+on a synthetic physical serial. No actual device/hardware results are inferred
+from these test fixtures.

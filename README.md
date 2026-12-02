@@ -154,9 +154,11 @@ See [the layout notes](docs/implementation/UI_LAYOUT.md) for reference mapping.
   form, and confirmation dialogs. QML never executes commands or writes files.
 - `src/core/`: state/navigation guards, JSON validation, identity parsing and
   archive metadata. Properties and signals connect the controller to QML.
-- `src/usb/`: asynchronous libusb VID/PID enumeration, Windows physical USB serial
-  correlation, device notifications and a two-second polling fallback. No USB
-  interface is claimed or detached. Ambiguous serial mappings are rejected.
+- `src/usb/`: asynchronous libusb VID/PID enumeration, device notifications and a
+  two-second polling fallback. A matching USB device plus one online ADB entry
+  confirms connection; USB/PnP serial equality and usb: fields are not required.
+  No USB interface is opened, claimed or detached. Multiple online ADB devices
+  require the extra devices to be disconnected.
 - `src/adb/`: absolute bundled executable path, serial-specific argument lists,
   asynchronous processes, output limits, timeouts and cancellation. No network
   transport or termination of other tools' ADB servers.
