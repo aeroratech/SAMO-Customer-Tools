@@ -21,6 +21,7 @@ PrivilegesRequired=admin
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\resources\icons\samo-customer-tools.ico
 UninstallDisplayIcon={app}\SAMOCustomerTools.exe
 [Files]
 Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

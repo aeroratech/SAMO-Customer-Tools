@@ -391,6 +391,11 @@ ctest --preset windows-msvc-release
 
 Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v<generated-version>.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
 
+Use the supplied artwork in `resources/icons/samo-customer-tools.png` as the
+application icon. Embed it for Qt windows/taskbar presentation and include a
+multi-size ICO in the Windows executable and installer. Desktop and Start menu
+shortcuts must use the executable's branded icon, with transparency preserved.
+
 ### 8.1 Installed directory layout and current ADB scope
 
 Install under `Program Files/SAMO Customer Tools/` by default. The required

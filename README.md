@@ -138,6 +138,9 @@ keep actions visible at 150% and 200% scale. Default animations are enabled with
 exposing a motion preference in the customer interface. Development smoke tests
 can use `--reduce-motion` to disable animations and `--smoke-compact` to exercise
 the minimum-size layout.
+The supplied application artwork in `resources/icons/` is used for the window,
+Windows executable, installer and shortcuts. The PNG is embedded for Qt; the ICO
+contains multiple sizes for Windows display scaling.
 See [the layout notes](docs/implementation/UI_LAYOUT.md) for reference mapping.
 
 ## Implementation

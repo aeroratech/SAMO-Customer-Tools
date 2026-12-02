@@ -49,6 +49,9 @@ if(WIN32)
 endif()
 qt_add_executable(samo-customer-tools src/main.cc)
 target_link_libraries(samo-customer-tools PRIVATE samo_core Qt6::Quick Qt6::QuickControls2)
+qt_add_resources(samo-customer-tools application-icons
+    PREFIX "/"
+    FILES resources/icons/samo-customer-tools.png)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(samo-customer-tools URI SAMO VERSION 1.0 RESOURCE_PREFIX /
     QML_FILES qml/Theme.qml qml/Main.qml qml/pages/ConnectPage.qml qml/pages/CollectLogsPage.qml
@@ -67,6 +70,8 @@ add_dependencies(samo-customer-tools samo-runtime)
 if(WIN32)
     enable_language(RC)
     configure_file(cmake/Version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/samo-version.rc" @ONLY)
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/samo-version.rc" PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/samo-customer-tools.ico")
     target_sources(samo-customer-tools PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/samo-version.rc")
     set_target_properties(samo-customer-tools PROPERTIES WIN32_EXECUTABLE TRUE OUTPUT_NAME SAMOCustomerTools)
 endif()

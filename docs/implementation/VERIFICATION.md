@@ -278,3 +278,16 @@ hashes and runs adb version with the SDK removed from PATH, then actually instal
 the generated Inno Setup package into a temporary directory, checks installed ADB
 hashes/version and desktop shortcut target, and uninstalls the test copy. These
 checks do not claim USB communication, driver installation or production approval.
+
+## 2026-12-02: Supplied application icon
+
+The original user-supplied samo_customer_tools.png is preserved under
+resources/icons. A transparent ICO contains 11 sizes from 16 through 256 pixels.
+QApplication loads the embedded PNG for windows/taskbar presentation. The Windows
+resource and Inno Setup embed the ICO so executable, installer and shortcuts use
+the same artwork. RC rebuild dependencies include the icon file.
+
+Local verification checks exact source PNG bytes, transparency and all ICO sizes,
+plus C++ formatting and patch whitespace. The workflow smoke test verifies the
+window icon loads from installed application resources. Windows CI compiles the
+RC and installer; native shell appearance still requires desktop inspection.

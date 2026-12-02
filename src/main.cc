@@ -9,6 +9,7 @@
 #include <QtCore/QMutexLocker>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QIcon>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -23,6 +24,10 @@ Q_LOGGING_CATEGORY(SmokeTestLog, "Tests.SmokeWorkflow")
 static bool verifyWindowLayout(QQuickWindow* window, bool connectPage)
 {
     if (!window || window->flags().testFlag(Qt::FramelessWindowHint)) {
+        return false;
+    }
+    if (window->icon().isNull()) {
+        qCWarning(SmokeTestLog) << "Application window icon failed to load from resources";
         return false;
     }
     const QRectF client(0, 0, window->width(), window->height());
@@ -121,6 +126,7 @@ int main(int argc, char** argv)
     app.setOrganizationName(QStringLiteral("AeroraTech"));
     app.setApplicationName(QStringLiteral("SAMO Customer Tools"));
     app.setApplicationVersion(QStringLiteral(SAMO_VERSION));
+    app.setWindowIcon(QIcon(QStringLiteral(":/resources/icons/samo-customer-tools.png")));
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
