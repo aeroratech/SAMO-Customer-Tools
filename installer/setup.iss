@@ -10,11 +10,12 @@
 #endif
 [Setup]
 AppId={{B6282444-7CF1-49C2-A3AE-28B96077F51A}
-AppName=SAMO Customer Tools{#PackageSuffix}
+; Keep the installed product identity independent of the package build flavor.
+AppName=SAMO Customer Tools
 AppVersion={#SamoVersion}
 VersionInfoVersion={#SamoVersion}.0
-DefaultDirName={autopf}\SAMO Customer Tools{#PackageSuffix}
-DefaultGroupName=SAMO Customer Tools{#PackageSuffix}
+DefaultDirName={autopf}\SAMO Customer Tools
+DefaultGroupName=SAMO Customer Tools
 OutputDir=..\dist
 OutputBaseFilename=SAMO_Customer_Tools_v{#SamoVersion}_Windows_x64{#PackageSuffix}
 ArchitecturesAllowed=x64compatible

@@ -84,6 +84,8 @@ a SHA-256 checksum. Download
 `Samo-Customer-Tools-v<version>-Windows-x64-Installer-Development` for the `.exe`
 installer and its `.sha256` file. The installer uses the same Git-derived version
 as the application, installs into Program Files, and creates a demo shortcut.
+The installed product name, default directory and Start menu group are always
+`SAMO Customer Tools`. The `_Development` suffix labels the installer file only.
 The installer is an unsigned development build.
 
 For the portable runtime directory, download
