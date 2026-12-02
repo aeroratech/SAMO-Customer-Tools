@@ -4,6 +4,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QLoggingCategory>
 #include <QtCore/QMutex>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QStandardPaths>
@@ -14,6 +15,8 @@
 #include <QtWidgets/QApplication>
 
 #include "core/ApplicationController.h"
+
+Q_LOGGING_CATEGORY(SmokeTestLog, "Tests.SmokeWorkflow")
 
 static void localLog(QtMsgType type, const QMessageLogContext&, const QString& message)
 {
@@ -52,7 +55,11 @@ int main(int argc, char** argv)
          QStringLiteral("Use clearly marked synthetic devices and diagnostics; no hardware or email access.")});
     parser.addOption(
         {QStringLiteral("smoke-workflow"), QStringLiteral("Exercise all three demo pages during smoke testing.")});
-    parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Load QML and exit after 2 seconds.")});
+    parser.addOption(
+        {QStringLiteral("smoke-test"), QStringLiteral("Check QML startup or run a bounded demo workflow, then exit.")});
+    parser.addOption({QStringLiteral("smoke-start-delay-ms"),
+                      QStringLiteral("Delay demo smoke startup to test slow CI runners."),
+                      QStringLiteral("milliseconds"), QStringLiteral("0")});
     parser.addOption({QStringLiteral("screenshot"), QStringLiteral("Save a development screenshot before exiting."),
                       QStringLiteral("path")});
     parser.process(app);
@@ -83,6 +90,27 @@ int main(int argc, char** argv)
     controller.start();
     QTimer workflow;
     int workflowStep = 0;
+    const bool smokeMode = parser.isSet(QStringLiteral("smoke-test")) || parser.isSet(QStringLiteral("screenshot"));
+    bool smokeFinished = false;
+    const auto finishSmoke = [&](int exitCode) {
+        if (smokeFinished) {
+            return;
+        }
+        smokeFinished = true;
+        workflow.stop();
+        if (exitCode == 0 && parser.isSet(QStringLiteral("screenshot"))) {
+            auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+            if (!window || !window->grabWindow().save(parser.value(QStringLiteral("screenshot")))) {
+                exitCode = 2;
+            }
+        }
+        if (exitCode != 0) {
+            qCWarning(SmokeTestLog) << "Smoke workflow failed with exit code" << exitCode << "at step" << workflowStep
+                                    << "page" << controller.page() << "collection state" << controller.collectionState()
+                                    << "operation" << controller.operation();
+        }
+        app.exit(exitCode);
+    };
     if (parser.isSet(QStringLiteral("smoke-workflow"))) {
         if (!parser.isSet(QStringLiteral("demo"))) {
             return 3;
@@ -98,7 +126,7 @@ int main(int argc, char** argv)
                 auto dialog =
                     engine.rootObjects().first()->findChild<QObject*>(QStringLiteral("cancelOperationDialog"));
                 if (!dialog || !QMetaObject::invokeMethod(dialog, "accept")) {
-                    app.exit(4);
+                    finishSmoke(4);
                     return;
                 }
                 workflowStep = 2;
@@ -116,7 +144,7 @@ int main(int argc, char** argv)
                 const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
                 if (!consent || !draft || consent->property("checked").toBool() ||
                     draft->property("enabled").toBool()) {
-                    app.exit(5);
+                    finishSmoke(5);
                     return;
                 }
                 controller.setSharingConsent(true);
@@ -127,7 +155,7 @@ int main(int argc, char** argv)
                 const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
                 if (!consent || !draft || !consent->property("checked").toBool() ||
                     !draft->property("enabled").toBool() || controller.emailState() != QStringLiteral("Ready")) {
-                    app.exit(5);
+                    finishSmoke(5);
                     return;
                 }
                 controller.setSharingConsent(false);
@@ -136,27 +164,29 @@ int main(int argc, char** argv)
                 const auto root = engine.rootObjects().first();
                 const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
                 if (!draft || draft->property("enabled").toBool()) {
-                    app.exit(5);
+                    finishSmoke(5);
                     return;
                 }
                 workflowStep = 7;
                 workflow.stop();
-            }
-        });
-        workflow.start();
-    }
-    if (parser.isSet(QStringLiteral("smoke-test")) || parser.isSet(QStringLiteral("screenshot"))) {
-        QTimer::singleShot(2200, &app, [&] {
-            int code =
-                parser.isSet(QStringLiteral("smoke-workflow")) && (workflowStep != 7 || controller.page() != 2) ? 3 : 0;
-            if (parser.isSet(QStringLiteral("screenshot"))) {
-                auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-                if (!window || !window->grabWindow().save(parser.value(QStringLiteral("screenshot")))) {
-                    code = 2;
+                if (smokeMode) {
+                    finishSmoke(0);
                 }
             }
-            app.exit(code);
         });
+        bool delayValid = false;
+        const int startDelay = parser.value(QStringLiteral("smoke-start-delay-ms")).toInt(&delayValid);
+        if (!delayValid || startDelay < 0 || startDelay > 10000) {
+            return 2;
+        }
+        QTimer::singleShot(startDelay, &workflow, [&workflow] { workflow.start(); });
+    }
+    if (smokeMode) {
+        if (parser.isSet(QStringLiteral("smoke-workflow"))) {
+            QTimer::singleShot(15000, &app, [&] { finishSmoke(3); });
+        } else {
+            QTimer::singleShot(2200, &app, [&] { finishSmoke(0); });
+        }
     }
     return app.exec();
 }

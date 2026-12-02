@@ -7,7 +7,7 @@
 #include <QtCore/QDirIterator>
 #include <QtCore/QFile>
 #include <QtCore/QSaveFile>
-#include <QtCore/QTemporaryFile>
+#include <QtCore/QTemporaryDir>
 
 #include "core/ConfigManager.h"
 
@@ -99,14 +99,16 @@ void ArchiveManager::createArchive(const QString& workspace, const QString& dest
         if (QFileInfo::exists(destination) || !QDir().mkpath(QFileInfo(destination).absolutePath())) {
             return result;
         }
-        QTemporaryFile temporary(QFileInfo(destination).absolutePath() + QStringLiteral("/.samo-XXXXXX.zip"));
-        if (!temporary.open()) {
+        // QTemporaryFile retains its handle after close(), blocking libzip replacement on Windows.
+        QTemporaryDir temporary(QFileInfo(destination).absolutePath() + QStringLiteral("/.samo-XXXXXX"));
+        if (!temporary.isValid()) {
+            result.message =
+                QObject::tr("Cannot create the temporary archive directory: %1").arg(temporary.errorString());
             return result;
         }
-        const QString tempPath = temporary.fileName();
-        temporary.close();
+        const QString tempPath = temporary.filePath(QStringLiteral("archive.zip"));
         int error = 0;
-        auto archive = zip_open(tempPath.toUtf8().constData(), ZIP_CREATE | ZIP_TRUNCATE, &error);
+        auto archive = zip_open(tempPath.toUtf8().constData(), ZIP_CREATE | ZIP_EXCL, &error);
         if (!archive) {
             return result;
         }
@@ -157,6 +159,8 @@ void ArchiveManager::createArchive(const QString& workspace, const QString& dest
             return result;
         }
         if (zip_close(archive) != 0) {
+            result.message =
+                QObject::tr("Could not finalize the ZIP archive: %1").arg(QString::fromUtf8(zip_strerror(archive)));
             zip_discard(archive);
             return result;
         }

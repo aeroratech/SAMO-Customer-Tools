@@ -50,7 +50,7 @@ suites, stages runtime dependencies with `installer/deploy.ps1`, and smoke-tests
 the staged demo with development dependency directories removed from PATH.
 Download `Samo-Customer-Tools-Windows-x64-Development` from the completed run's
 artifacts, extract it, and launch `samo-customer-tools.exe --demo`. Build and test
-diagnostics are uploaded even when a later step fails. Artifacts are retained
+diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.
 
 CI outputs a development package. Physical USB, signed-driver/UAC, mail-client,
@@ -71,7 +71,12 @@ ctest --preset host-development
 
 For headless tests, set `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software`.
 `--smoke-test` checks QML startup; `--demo --smoke-workflow --smoke-test` exercises
-all three pages. `--screenshot <file.png>` saves a screenshot and exits on hosts
+all three pages and exits on successful completion, with a 15-second watchdog.
+`--smoke-start-delay-ms 2500` simulates slow startup for the workflow regression test.
+Core tests use QCoreApplication and write unbuffered per-test output plus
+`samo-core-results.txt`. Windows GUI checks use the native Windows platform with
+software rendering; development hosts use offscreen rendering.
+`--screenshot <file.png>` saves a screenshot and exits on hosts
 that support window capture, such as an Xvfb X11 session.
 
 ## Implementation

@@ -122,3 +122,30 @@ The existing transfer remains a user-reviewed mail draft; no upload API was adde
 Regression coverage includes full folder-to-ZIP content checks, manifest sizes,
 unchecked/revoked consent, fresh consent after recollection, and QML button/checkbox
 bindings. PRD Sections 1.1, 2.3 and 6.1 and acceptance cases A21–A24 specify this design.
+
+## 2026-12-02: Windows CI failure follow-up
+
+The reported Windows run timed out in the aggregate core test after 30 seconds,
+passed QML startup, and failed the workflow at its fixed 2.2-second exit deadline.
+The offscreen backend also reported that its font directory was unavailable.
+
+A platform-specific archive defect was identified: QTemporaryFile retains its
+native handle after close(), and its Windows sharing mode does not include
+FILE_SHARE_DELETE. Keeping that object alive while libzip replaces its ZIP file
+can block ZIP finalization or publication. Staging now uses a unique temporary
+directory on the destination filesystem, with libzip as the sole owner of the
+ZIP file handle. Finalization errors retain the libzip explanation.
+
+Reference: [Qt 6.8.3 temporary-file implementation](https://github.com/qt/qtbase/blob/v6.8.3/src/corelib/io/qtemporaryfile.cpp).
+
+The workflow test now exits on completion rather than after a fixed delay, with
+an independent 15-second watchdog that reports the active step, page, collection
+state and operation on failure. A regression deliberately delays startup by
+2.5 seconds: it reproduced exit code 3 before the change and passes afterward.
+Core tests use QCoreApplication, unbuffered output and verbose per-test logging;
+Windows GUI/package tests use the native Windows platform and software rendering.
+The workflow uploads core progress and application logs alongside CTest diagnostics.
+
+Host verification after the fix: CMake build and 4/4 CTest suites passed, including
+the delayed workflow; clang-format, actionlint and git diff checks passed. The
+30-second outer CTest limit was retained. Windows rerun results are not yet verified.

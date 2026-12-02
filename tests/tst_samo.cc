@@ -1,5 +1,7 @@
+#include <cstdio>
 #include <zip.h>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QTemporaryDir>
@@ -391,6 +393,9 @@ void SamoTest::archiveRoundTrip()
     QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 10000);
     QVERIFY2(spy.at(0).at(0).toBool(), qPrintable(spy.at(0).at(2).toString()));
     QVERIFY(ArchiveManager::verifyArchive(root.filePath(QStringLiteral("\u65e5\u5fd7.zip"))));
+    QVERIFY(QDir(root.path())
+                .entryList({QStringLiteral(".samo-*")}, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot)
+                .isEmpty());
     manager.createArchive(root.filePath(QStringLiteral("workspace")),
                           root.filePath(QStringLiteral("\u65e5\u5fd7.zip")));
     QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 2, 10000);
@@ -467,5 +472,15 @@ void SamoTest::demoWorkflow()
     QTest::qWait(150);
     QVERIFY(!controller.canNext());
 }
-QTEST_MAIN(SamoTest)
+
+int main(int argc, char** argv)
+{
+    // CTest must retain the last entered test even if Windows terminates a hung process.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
+    QCoreApplication app(argc, argv);
+    SamoTest tests;
+    return QTest::qExec(&tests, argc, argv);
+}
+
 #include "tst_samo.moc"

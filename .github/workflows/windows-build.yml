@@ -88,7 +88,7 @@ jobs:
               run: cmake --build --preset windows-msvc-release --parallel 4
 
             - name: Test
-              run: ctest --preset windows-msvc-release --output-junit test-results.xml
+              run: ctest --preset windows-msvc-release --verbose --output-junit test-results.xml
 
             - name: Package development build
               run: ./installer/deploy.ps1
@@ -100,7 +100,7 @@ jobs:
                   $env:QT_PLUGIN_PATH = $stage
                   $env:QML2_IMPORT_PATH = Join-Path $stage 'qml'
                   $env:QML_IMPORT_PATH = Join-Path $stage 'qml'
-                  $env:QT_QPA_PLATFORM = 'offscreen'
+                  $env:QT_QPA_PLATFORM = 'windows'
                   $env:QT_QUICK_BACKEND = 'software'
                   $process = Start-Process -FilePath "$stage/samo-customer-tools.exe" `
                       -ArgumentList '--demo', '--smoke-workflow', '--smoke-test' -PassThru
@@ -118,6 +118,15 @@ jobs:
                   if-no-files-found: error
                   retention-days: 14
 
+            - name: Collect application diagnostics
+              if: always()
+              run: |
+                  $logFile = Join-Path $env:LOCALAPPDATA 'AeroraTech/SAMO Customer Tools/application.log'
+                  if (Test-Path $logFile) {
+                      New-Item -ItemType Directory -Force -Path 'build/windows-release' | Out-Null
+                      Copy-Item $logFile 'build/windows-release/application.log'
+                  }
+
             - name: Upload build and test diagnostics
               if: always()
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -126,6 +135,8 @@ jobs:
                   path: |
                       test-results.xml
                       build/windows-release/Testing/Temporary/
+                      build/windows-release/samo-core-results.txt
+                      build/windows-release/application.log
                       build/windows-release/CMakeFiles/CMakeConfigureLog.yaml
                   if-no-files-found: ignore
                   retention-days: 14
