@@ -1,9 +1,6 @@
 ; Run deploy.ps1 first. CMake stages the version generated from Git history.
 #include "..\dist\stage\version.iss"
-#ifndef Production
-  #define PackageSuffix "_Development"
-#else
-  #define PackageSuffix ""
+#ifdef Production
   #if !FileExists("..\dist\stage\RELEASE-APPROVED.txt")
     #error Production staging approval marker is missing
   #endif
@@ -17,7 +14,7 @@ VersionInfoVersion={#SamoVersion}.0
 DefaultDirName={autopf}\SAMO Customer Tools
 DefaultGroupName=SAMO Customer Tools
 OutputDir=..\dist
-OutputBaseFilename=SAMO_Customer_Tools_v{#SamoVersion}_Windows_x64{#PackageSuffix}
+OutputBaseFilename=SAMO_Customer_Tools_v{#SamoVersion}_Windows_x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin

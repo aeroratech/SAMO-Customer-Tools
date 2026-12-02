@@ -146,7 +146,7 @@ jobs:
                   }
                   & $compilerPath 'installer/setup.iss'
                   if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed' }
-                  $filename = "SAMO_Customer_Tools_v${env:APPLICATION_VERSION}_Windows_x64_Development.exe"
+                  $filename = "SAMO_Customer_Tools_v${env:APPLICATION_VERSION}_Windows_x64.exe"
                   $installer = Get-Item -LiteralPath (Join-Path 'dist' $filename) -ErrorAction Stop
                   if ($installer.Length -eq 0) { throw 'Windows installer is empty' }
                   $checksum = Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256
@@ -156,17 +156,17 @@ jobs:
             - name: Upload Windows installer
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Installer-Development
+                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Installer
                   path: |
-                      dist/SAMO_Customer_Tools_v*_Windows_x64_Development.exe
-                      dist/SAMO_Customer_Tools_v*_Windows_x64_Development.exe.sha256
+                      dist/SAMO_Customer_Tools_v*_Windows_x64.exe
+                      dist/SAMO_Customer_Tools_v*_Windows_x64.exe.sha256
                   if-no-files-found: error
                   retention-days: 14
 
-            - name: Upload development package
+            - name: Upload portable package
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Development
+                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Portable
                   path: dist/stage/
                   if-no-files-found: error
                   retention-days: 14
