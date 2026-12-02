@@ -5,7 +5,7 @@ built with CMake for Windows 10/11 x64. The English workflow is
 **Connect → Collect Logs → Support**.
 
 Read [AGENTS.md](AGENTS.md) and the local [coding style guide](CODING_STYLE.md)
-before changing code. This project follows the Samo Customer Tools conventions
+before changing code. This project follows the SAMO Customer Tools conventions
 with the project-specific adaptations documented in AGENTS.md.
 
 ## Version numbering
@@ -81,7 +81,7 @@ suites, stages runtime dependencies with `installer/deploy.ps1`, and smoke-tests
 the staged demo with development dependency directories removed from PATH. It then
 compiles `installer/setup.iss` with the runner's Inno Setup compiler and generates
 a SHA-256 checksum. Download
-`Samo-Customer-Tools-v<version>-Installer` for the `.exe`
+`SAMO-Customer-Tools-v<version>-Installer` for the `.exe`
 installer and its `.sha256` file. The installer uses the same Git-derived version
 as the application, installs into Program Files, and creates Start menu and
 desktop shortcuts. Development shortcuts launch the demo workflow.
@@ -93,7 +93,7 @@ Windows directory, verifies the installed ADB hashes, runs `adb version` with a
 minimal PATH, checks the desktop shortcut, and uninstalls the test copy.
 
 For the portable runtime directory, download
-`Samo-Customer-Tools-v<version>-Portable` from the completed run's
+`SAMO-Customer-Tools-v<version>-Portable` from the completed run's
 artifacts, extract it, and launch `SAMOCustomerTools.exe --demo`. Build and test
 diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.

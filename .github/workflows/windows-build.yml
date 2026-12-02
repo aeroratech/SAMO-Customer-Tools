@@ -205,7 +205,7 @@ jobs:
             - name: Upload Windows installer
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Installer
+                  name: SAMO-Customer-Tools-v${{ steps.configure.outputs.version }}-Installer
                   path: |
                       dist/SAMO_Customer_Tools_v*.exe
                       dist/SAMO_Customer_Tools_v*.exe.sha256
@@ -215,7 +215,7 @@ jobs:
             - name: Upload portable package
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Portable
+                  name: SAMO-Customer-Tools-v${{ steps.configure.outputs.version }}-Portable
                   path: dist/stage/
                   if-no-files-found: error
                   retention-days: 14

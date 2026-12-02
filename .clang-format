@@ -1,4 +1,4 @@
-# Samo Customer Tools C++ Code Formatting
+# SAMO Customer Tools C++ Code Formatting
 # Based on Google style with project customizations
 # Matches CodingStyle.cc/h patterns
 
@@ -13,7 +13,7 @@ UseTab: Never
 ContinuationIndentWidth: 4
 AccessModifierOffset: -4
 
-# Bracing - Custom Samo style
+# Bracing - Custom SAMO style
 # Functions/Classes: New line (Allman)
 # Control statements: Same line (K&R)
 BreakBeforeBraces: Custom

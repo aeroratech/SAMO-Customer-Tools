@@ -6,7 +6,7 @@
 
 Q_DECLARE_LOGGING_CATEGORY(CodingStyleLog)
 
-/// Demonstrates Samo Customer Tools naming and QObject property conventions.
+/// Demonstrates SAMO Customer Tools naming and QObject property conventions.
 class CodingStyle : public QObject
 {
     Q_OBJECT

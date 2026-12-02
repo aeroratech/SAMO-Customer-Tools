@@ -1,6 +1,6 @@
-# Samo Customer Tools Coding Style Guide
+# SAMO Customer Tools Coding Style Guide
 
-This guide defines coding conventions for Samo Customer Tools. Read
+This guide defines coding conventions for SAMO Customer Tools. Read
 [AGENTS.md](AGENTS.md) for architecture, build commands and agent instructions.
 
 Adapted from the [upstream coding style guide](https://github.com/mavlink/qgroundcontrol/blob/master/CODING_STYLE.md).

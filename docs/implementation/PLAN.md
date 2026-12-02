@@ -27,7 +27,7 @@ MAPI and installer behavior require Windows qualification.
 - Host initially had no Qt SDK. Qt 6.2.4 was extracted locally for validation
   without modifying system packages. Host CMake build and all three CTest suites passed.
 
-- User added English-only files and the Samo Customer Tools coding-style requirement.
+- User added English-only files and the SAMO Customer Tools coding-style requirement.
   Source extensions use .cc, private names use leading underscores, formatting uses
   the downloaded configuration, and Theme centralizes colors/font-relative sizes.
 - Downloaded the guide's 15 direct supporting files at a pinned revision with hashes;

@@ -4,10 +4,10 @@
 supporting examples and tool configuration. `upstream/SOURCE.json` records
 source URLs, revision information and SHA-256 values for downloaded files.
 
-The root `CODING_STYLE.md` is the Samo Customer Tools adaptation used by this project. Project-adapted worked
+The root `CODING_STYLE.md` is the SAMO Customer Tools adaptation used by this project. Project-adapted worked
 examples are available at `tools/coding-style/`, matching the guide's links.
 The active formatter settings follow their upstream copies; local header comments
-use the Samo Customer Tools name.
+use the SAMO Customer Tools name.
 
 Other QGC configuration and workflow files remain in this reference directory:
 QGC hooks and tools rely on QGC infrastructure and must not be executed as SAMO

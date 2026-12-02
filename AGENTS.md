@@ -3,7 +3,7 @@
 ## Coding style
 
 Read [CODING_STYLE.md](CODING_STYLE.md) before editing C++, QML, or build code.
-It is the Samo Customer Tools adaptation of the
+It is the SAMO Customer Tools adaptation of the
 [upstream coding style guide](https://github.com/mavlink/qgroundcontrol/blob/master/CODING_STYLE.md),
 downloaded on 2026-12-01. It is the style reference for this repository. The original guide is retained
 under `docs/reference/upstream/` for attribution and comparison.

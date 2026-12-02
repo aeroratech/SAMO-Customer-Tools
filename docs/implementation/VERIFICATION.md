@@ -14,7 +14,7 @@ Windows production qualification has not been performed.
   retry, manifests, worker ZIP verification and atomic publication/export.
 - Unicode Simple MAPI compose and manual fallback interfaces.
 - Windows deployment and Inno Setup scripts with separate development labeling.
-- English README, local Samo Customer Tools coding style, agent instructions,
+- English README, local SAMO Customer Tools coding style, agent instructions,
   worked examples and downloaded upstream style-tool references.
 
 ## Host toolchain
@@ -65,7 +65,7 @@ platform window capture was unavailable; Xvfb capture succeeded.
 C++ formatting checks passed. Project source/docs were checked for unintended
 non-English text. All 15 downloaded upstream files matched the recorded SHA-256
 values. Originals are under `docs/reference/upstream`; the active project guide
-and examples use the Samo Customer Tools name and C++17 conventions.
+and examples use the SAMO Customer Tools name and C++17 conventions.
 
 ## Review corrections
 
