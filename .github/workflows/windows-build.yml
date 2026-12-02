@@ -108,13 +108,28 @@ jobs:
                   $env:QML_IMPORT_PATH = Join-Path $stage 'qml'
                   $env:QT_QPA_PLATFORM = 'windows'
                   $env:QT_QUICK_BACKEND = 'software'
+                  $diagnostics = Join-Path $env:GITHUB_WORKSPACE 'build/windows-release'
+                  $stdout = Join-Path $diagnostics 'deployed-smoke-stdout.log'
+                  $stderr = Join-Path $diagnostics 'deployed-smoke-stderr.log'
+                  $applicationLog = Join-Path $env:LOCALAPPDATA 'AeroraTech/SAMO Customer Tools/application.log'
                   $process = Start-Process -FilePath "$stage/samo-customer-tools.exe" `
-                      -ArgumentList '--demo', '--smoke-workflow', '--smoke-test' -PassThru
-                  if (!$process.WaitForExit(30000)) {
-                      $process.Kill()
-                      throw 'Deployed application smoke test timed out'
+                      -ArgumentList '--demo', '--smoke-workflow', '--smoke-test' `
+                      -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+                  try {
+                      if (!$process.WaitForExit(30000)) {
+                          $process.Kill()
+                          $process.WaitForExit()
+                          throw 'Deployed application smoke test timed out'
+                      }
+                      if ($process.ExitCode -ne 0) { throw "Deployed application exited with $($process.ExitCode)" }
+                  } finally {
+                      foreach ($logPath in @($stdout, $stderr, $applicationLog)) {
+                          if (Test-Path -LiteralPath $logPath) {
+                              Write-Host "Application diagnostics: $logPath"
+                              Get-Content -LiteralPath $logPath -Tail 80
+                          }
+                      }
                   }
-                  if ($process.ExitCode -ne 0) { throw "Deployed application exited with $($process.ExitCode)" }
 
             - name: Build Windows installer
               env:
@@ -175,6 +190,7 @@ jobs:
                       build/windows-release/Testing/Temporary/
                       build/windows-release/samo-core-results.txt
                       build/windows-release/application.log
+                      build/windows-release/deployed-smoke-*.log
                       build/windows-release/CMakeFiles/CMakeConfigureLog.yaml
                   if-no-files-found: ignore
                   retention-days: 14

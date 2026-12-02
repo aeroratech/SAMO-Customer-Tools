@@ -243,3 +243,7 @@ staged package with the development dependency paths removed.
 
 All ten development-host CTest tests passed, including the isolated installed
 workflow. Windows deployment validation remains a CI check.
+
+The deployed CI process now captures stdout/stderr, prints the last application
+log entries even on failure, and uploads its separate process logs. This makes
+future native GUI failures visible directly in the job output.
