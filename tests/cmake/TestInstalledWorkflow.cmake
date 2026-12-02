@@ -20,9 +20,13 @@ if(WIN32)
 else()
     set(runtimePath "${RUNTIME_DIR}:$ENV{PATH}")
 endif()
+set(ENV{PATH} "${runtimePath}")
+if(WIN32)
+    # Match Qt's GUI test wrapper: execute_process otherwise applies SW_HIDE on Windows.
+    set(smokeLauncher cmd /c call)
+endif()
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "PATH=${runtimePath}"
-        "${stage}/${APP_FILENAME}" --demo --smoke-workflow --smoke-test
+    COMMAND ${smokeLauncher} "${stage}/${APP_FILENAME}" --demo --smoke-workflow --smoke-test
     WORKING_DIRECTORY "${stage}"
     TIMEOUT 20
     RESULT_VARIABLE smokeResult

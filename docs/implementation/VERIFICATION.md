@@ -247,3 +247,12 @@ workflow. Windows deployment validation remains a CI check.
 The deployed CI process now captures stdout/stderr, prints the last application
 log entries even on failure, and uploads its separate process logs. This makes
 future native GUI failures visible directly in the job output.
+
+### Windows regression launcher
+
+The first Windows rerun removed all Theme lookup errors. It exposed a separate
+launcher issue in the new installed test: CMake execute_process applies SW_HIDE
+on Windows, preventing normal GUI layout while the test runs. The wrapper now
+sets PATH in its own environment and launches the GUI through cmd /c call, as
+[Qt 6.8.3's test helper](https://github.com/qt/qtbase/blob/6.8.3/cmake/QtPublicTestHelpers.cmake)
+does. The application and all layout assertions remain unchanged.
