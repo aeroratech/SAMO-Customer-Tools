@@ -91,6 +91,27 @@ bool ConfigManager::load(const QString& directory)
         profile.value(QStringLiteral("versionFile")).toString() != QStringLiteral("/etc/aerora-version")) {
         return invalid(QObject::tr("Invalid SAMO USB or identity profile."));
     }
+    if (_devices.contains(QStringLiteral("connectionEnabled")) &&
+        !_devices.value(QStringLiteral("connectionEnabled")).isBool()) {
+        return invalid(QObject::tr("Invalid USB connection enable flag."));
+    }
+    if (profile.contains(QStringLiteral("pids"))) {
+        if (!profile.value(QStringLiteral("pids")).isArray() ||
+            profile.value(QStringLiteral("pids")).toArray().isEmpty()) {
+            return invalid(QObject::tr("The accepted USB PID list must not be empty."));
+        }
+        QSet<QString> pids;
+        for (const auto& value : profile.value(QStringLiteral("pids")).toArray()) {
+            const auto pid = value.toString().toUpper();
+            if (!hex.match(value.toString()).hasMatch() || pids.contains(pid)) {
+                return invalid(QObject::tr("Invalid or duplicate USB PID."));
+            }
+            pids.insert(pid);
+        }
+        if (!pids.contains(profile.value(QStringLiteral("pid")).toString().toUpper())) {
+            return invalid(QObject::tr("The primary USB PID must be present in the accepted PID list."));
+        }
+    }
     if (productionReady() && (profile.value(QStringLiteral("adbInterfaceNumber")).toInt(-1) < 0 ||
                               profile.value(QStringLiteral("adbInterfaceNumber")).toInt() > 255)) {
         return invalid(QObject::tr("Confirm the production ADB interface number first."));

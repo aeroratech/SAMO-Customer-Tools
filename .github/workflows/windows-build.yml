@@ -165,6 +165,13 @@ jobs:
                   $installRoot = Join-Path $env:RUNNER_TEMP 'samo-installer-smoke'
                   $setupLog = Join-Path $env:GITHUB_WORKSPACE 'build/windows-release/installer-setup.log'
                   $cmakePath = (Get-Command cmake).Source
+                  $desktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
+                  $legacyShortcut = Join-Path $desktop 'SAMO Customer Tools (Demo).lnk'
+                  $shell = New-Object -ComObject WScript.Shell
+                  $legacy = $shell.CreateShortcut($legacyShortcut)
+                  $legacy.TargetPath = Join-Path $installRoot 'SAMOCustomerTools.exe'
+                  $legacy.Arguments = '--demo'
+                  $legacy.Save()
                   $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-',
                       "/DIR=`"$installRoot`"", "/LOG=`"$setupLog`"")
                   try {
@@ -185,15 +192,17 @@ jobs:
                       & "$installRoot/tools/adb/adb.exe" version
                       if ($LASTEXITCODE -ne 0) { throw 'Installed ADB could not start independently' }
                       $desktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
-                      $shortcutPath = Join-Path $desktop 'SAMO Customer Tools (Demo).lnk'
+                      $shortcutPath = Join-Path $desktop 'SAMO Customer Tools.lnk'
+                      if (Test-Path -LiteralPath $legacyShortcut) { throw 'Obsolete demo shortcut was not removed' }
                       if (!(Test-Path -LiteralPath $shortcutPath)) { throw 'Desktop shortcut was not installed' }
                       $shell = New-Object -ComObject WScript.Shell
                       $shortcut = $shell.CreateShortcut($shortcutPath)
-                      if ($shortcut.TargetPath -ne $appPath -or $shortcut.Arguments -ne '--demo') {
-                          throw 'Desktop shortcut target or demo arguments are incorrect'
+                      if ($shortcut.TargetPath -ne $appPath -or !([string]::IsNullOrEmpty($shortcut.Arguments))) {
+                          throw 'Desktop shortcut must launch the real application without demo arguments'
                       }
                   } finally {
                       if (Test-Path -LiteralPath $setupLog) { Get-Content -LiteralPath $setupLog -Tail 40 }
+                      if (Test-Path -LiteralPath $legacyShortcut) { Remove-Item -LiteralPath $legacyShortcut }
                       $uninstaller = Join-Path $installRoot 'unins000.exe'
                       if (Test-Path -LiteralPath $uninstaller) {
                           $cleanup = Start-Process -FilePath $uninstaller `

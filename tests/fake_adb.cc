@@ -7,6 +7,14 @@ int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
     const auto args = app.arguments();
+    const auto calls = qEnvironmentVariable("SAMO_TEST_ADB_CALLS");
+    if (!calls.isEmpty()) {
+        QFile log(calls);
+        if (!log.open(QIODevice::WriteOnly | QIODevice::Append)) {
+            return 1;
+        }
+        log.write(args.mid(1).join(QLatin1Char(' ')).toUtf8() + '\n');
+    }
     if (args.contains(QStringLiteral("devices"))) {
         QFile out;
         out.open(stdout, QIODevice::WriteOnly);

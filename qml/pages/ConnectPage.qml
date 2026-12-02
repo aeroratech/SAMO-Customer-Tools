@@ -83,7 +83,7 @@ ScrollView {
             Label {
                 Layout.fillWidth: true
                 color: Theme.secondaryText
-                text: root._connected ? qsTr("Product: SAMO  ·  Serial: %1  ·  Firmware: %2").arg(root.controller.serial).arg(root.controller.firmware) : qsTr("Make sure your SAMO is powered on.")
+                text: root._connected ? (root.controller.firmware ? qsTr("Product: SAMO  ·  Serial: %1  ·  Firmware: %2").arg(root.controller.serial).arg(root.controller.firmware) : qsTr("Product: SAMO  ·  Serial: %1").arg(root.controller.serial)) : qsTr("Make sure your SAMO is powered on.")
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.WordWrap

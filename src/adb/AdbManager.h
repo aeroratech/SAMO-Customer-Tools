@@ -23,6 +23,7 @@ signals:
     void finished(quint64 id, bool ok, const QByteArray& output, const QString& error);
 
 private:
+    friend class SamoTest;
     quint64 _run(const QStringList& args, int timeoutMs);
     void _complete(bool ok, const QString& error);
     QProcess _process;

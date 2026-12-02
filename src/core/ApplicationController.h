@@ -158,8 +158,7 @@ private:
     enum class AdbStage
     {
         None,
-        Listing,
-        Verifying
+        Listing
     };
     AdbStage _adbStage = AdbStage::None;
 };

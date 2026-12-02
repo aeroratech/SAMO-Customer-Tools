@@ -66,8 +66,9 @@ MSVC x64 kit and configure the vcpkg toolchain.
 
 `--demo` displays a development banner and uses synthetic devices and diagnostics.
 It does not access USB, ADB, driver installation, or the mail client. Without
-`--demo`, the application uses production device services and refuses to continue
-when required approved configuration is missing.
+`--demo`, Windows startup uses real libusb discovery and bundled ADB. The default
+connection profile enables VID 0x05C6 with PID 0x901D or 0x901E. Firmware/log
+collection, driver installation and release approval remain separately gated.
 
 ## Windows continuous integration
 
@@ -84,7 +85,8 @@ a SHA-256 checksum. Download
 `SAMO-Customer-Tools-v<version>-Installer` for the `.exe`
 installer and its `.sha256` file. The installer uses the same Git-derived version
 as the application, installs into Program Files, and creates Start menu and
-desktop shortcuts. Development shortcuts launch the demo workflow.
+desktop shortcuts that launch real USB detection. Demo mode requires an explicit
+`--demo` argument. Installation removes the obsolete Demo shortcuts.
 The installed product name, default directory and Start menu group are always
 `SAMO Customer Tools`. Installer filenames use
 `SAMO_Customer_Tools_v<version>.exe`, without a build-flavor suffix.
@@ -94,7 +96,7 @@ minimal PATH, checks the desktop shortcut, and uninstalls the test copy.
 
 For the portable runtime directory, download
 `SAMO-Customer-Tools-v<version>-Portable` from the completed run's
-artifacts, extract it, and launch `SAMOCustomerTools.exe --demo`. Build and test
+artifacts, extract it, and launch `SAMOCustomerTools.exe`. Build and test
 diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.
 
@@ -150,9 +152,9 @@ See [the layout notes](docs/implementation/UI_LAYOUT.md) for reference mapping.
   form, and confirmation dialogs. QML never executes commands or writes files.
 - `src/core/`: state/navigation guards, JSON validation, identity parsing and
   archive metadata. Properties and signals connect the controller to QML.
-- `src/usb/`: Windows SetupAPI/Configuration Manager detection of the target ADB
-  interface, device notifications and a two-second polling fallback; supplementary
-  libusb enumeration. Ambiguous USB serial mappings are rejected.
+- `src/usb/`: asynchronous libusb VID/PID enumeration, Windows physical USB serial
+  correlation, device notifications and a two-second polling fallback. No USB
+  interface is claimed or detached. Ambiguous serial mappings are rejected.
 - `src/adb/`: absolute bundled executable path, serial-specific argument lists,
   asynchronous processes, output limits, timeouts and cancellation. No network
   transport or termination of other tools' ADB servers.
@@ -189,11 +191,14 @@ Local collection and export remain available without sharing consent.
 
 Windows ADB 35.0.2 binaries are bundled in `tools/adb/`, with hashes and notices
 in `third_party/adb/`. Signed drivers and an official support address are intentionally
-absent. Default JSON values are provisional and production behavior is disabled.
+absent. Read-only USB/ADB connection is enabled by `connectionEnabled`; the full
+production release, log collection and driver installation remain unapproved.
 
 1. Confirm production VID/PID, the ADB interface number and USB/ADB serial mapping.
-   Update `config/devices.json` and set `productionConfirmed` to `true`. The tool
-   still verifies device product and brand after matching USB identifiers.
+   The current connection profile accepts PID 0x901D and 0x901E. Set
+   `productionConfirmed` only after full release qualification; this is separate
+   from the read-only `connectionEnabled` flag. Firmware identity work is deferred
+   beyond the initial USB/ADB connection step.
 2. Review the bundled ADB files and supply the complete signed driver package. See
    `tools/adb/README.md` and `drivers/windows/README.md`. Record INF/CAT SHA-256
    values and approve the driver configuration.
@@ -223,9 +228,9 @@ The script runs windeployqt with QML scanning and the MSVC runtime, then copies
 vcpkg DLLs from the build directory. Production staging checks configuration,
 required artifacts, driver hashes/signature, application signature and dependency
 records. Clean Windows VM qualification remains necessary. The installer never
-removes customer archives or unrelated drivers. Development shortcuts include
-`--demo`; the staged `DEVELOPMENT-ONLY.txt` marker and the in-app DEMO badge
-identify development builds independently of the installer filename.
+removes customer archives or unrelated drivers. Normal shortcuts start real
+USB detection. `--demo` remains an explicit development option with an in-app
+DEMO badge; `DEVELOPMENT-ONLY.txt` identifies unqualified package builds.
 
 ## Tests and limitations
 

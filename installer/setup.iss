@@ -25,12 +25,10 @@ SetupIconFile=..\resources\icons\samo-customer-tools.ico
 UninstallDisplayIcon={app}\SAMOCustomerTools.exe
 [Files]
 Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+[InstallDelete]
+Type: files; Name: "{group}\SAMO Customer Tools (Demo).lnk"
+Type: files; Name: "{autodesktop}\SAMO Customer Tools (Demo).lnk"
 [Icons]
-#ifdef Production
 Name: "{group}\SAMO Customer Tools"; Filename: "{app}\SAMOCustomerTools.exe"
 Name: "{autodesktop}\SAMO Customer Tools"; Filename: "{app}\SAMOCustomerTools.exe"; WorkingDir: "{app}"
-#else
-Name: "{group}\SAMO Customer Tools (Demo)"; Filename: "{app}\SAMOCustomerTools.exe"; Parameters: "--demo"
-Name: "{autodesktop}\SAMO Customer Tools (Demo)"; Filename: "{app}\SAMOCustomerTools.exe"; Parameters: "--demo"; WorkingDir: "{app}"
-#endif
 ; No driver installation at setup, no uninstall driver deletion, no removal of Documents logs.

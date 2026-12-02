@@ -291,3 +291,36 @@ Local verification checks exact source PNG bytes, transparency and all ICO sizes
 plus C++ formatting and patch whitespace. The workflow smoke test verifies the
 window icon loads from installed application resources. Windows CI compiles the
 RC and installer; native shell appearance still requires desktop inspection.
+
+## 2026-12-02: First real USB/ADB connection increment
+
+Normal Windows startup now enables asynchronous libusb descriptor discovery for
+VID 0x05C6 with PID 0x901D or 0x901E. A worker owns each libusb context and frees
+its list/context through scope guards; discovery does not claim or detach USB
+interfaces. Windows physical USB devnodes supplement serial resolution only for
+libusb-confirmed VID/PID pairs. Generated location IDs are not treated as serials.
+
+The controller queries bundled adb devices -l and requires one physical serial
+and one matching online transport before Connected/Next. Unauthorized, offline,
+missing, unknown and duplicate serial/transport cases remain blocked. Old
+callbacks cannot restore a connection after unplug. This increment does not read
+firmware metadata as part of establishing connectivity. Connection enablement is
+separate from full production, driver and log approvals, which remain disabled.
+
+Shortcuts launch real detection without --demo. Explicit --demo still isolates
+synthetic workflows and existing CI. The installer smoke check verifies the
+normal shortcut has no demo arguments.
+
+Tests reproduced failures in the old version/identity gate, ignored invalid PID
+lists and duplicate-serial handling before their fixes. Fixtures cover both PIDs,
+wrong VID/PID, physical/interface/generated Windows IDs, USB/ADB matching and
+stale callbacks. A controller integration test invokes only devices -l through
+the explicit fake ADB executable, including selection, unplug and reconnect.
+Host tests do not establish successful physical device connection or USB driver
+compatibility; actual Windows hardware must validate the supplied identifiers
+and physical serial mapping.
+
+All eleven development-host CTest entries passed after the connection changes.
+C++ formatting, workflow validation and patch whitespace checks passed. A legacy
+Demo shortcut is seeded by the Windows installer smoke test; installation must
+remove it and create the normal shortcut with an empty argument list.

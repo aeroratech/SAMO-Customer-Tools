@@ -159,7 +159,7 @@ bool AdbManager::matchesUsbTransport(const QString& line, const QString& physica
         return true;
     }
     // Native Windows ADB omits devpath. Only accept the exact serial already resolved
-    // from the selected physical SetupAPI devnode; TCP/mDNS and emulator names cannot qualify.
+    // from the selected physical USB devnode; TCP/mDNS and emulator names cannot qualify.
     static const QRegularExpression physicalName(QStringLiteral("^[A-Za-z0-9_-]+$"));
     return windowsNativeMapping && physicalName.match(physicalSerial).hasMatch() &&
            !physicalSerial.startsWith(QStringLiteral("emulator-"));

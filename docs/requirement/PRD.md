@@ -81,10 +81,10 @@ Animate the plug moving toward the port and a subtle blue pulse along the cable 
 **Behavior:**
 
 1. Start monitoring USB on application launch; enumerate existing devices immediately.
-2. Match configured VID/PID and inspect the ADB interface using Windows SetupAPI; use libusb for supplementary enumeration.
-3. If the ADB interface is missing its driver, display an `Install Driver` action and install the bundled signed package after consent. Re-enumerate after installation.
-4. Query bundled ADB, correlate USB identity with ADB transport and verify `PRODUCTNAME=SAMO`. A matching VID/PID alone is not sufficient.
-5. Show product, serial number and firmware version on success; enable Next. If multiple candidates exist, provide explicit device selection; never silently select an ambiguous device.
+2. Enumerate with libusb on a worker and accept VID `0x05C6` with PID `0x901D` or `0x901E`. Use Windows physical USB devnodes to resolve serial numbers without claiming the ADB interface.
+3. Query bundled `adb devices -l` and correlate the selected physical USB serial with the listing. Only state `device` confirms the connection; unauthorized, offline, absent and ambiguous transports keep Next disabled. Never accept a network or emulator entry as the selected USB camera.
+4. Normal installed shortcuts start this real connection flow. Demo mode is explicit through `--demo`. Connection-only enablement does not approve log access or driver installation. Driver-installation work remains dependent on a supplied signed package.
+5. Show the detected serial and enable Next after both USB and ADB checks pass. Firmware identity and version reads are a later step; do not require `/etc/aerora-version` to establish the initial connection or fabricate a firmware value. Multiple candidates require explicit selection; duplicate/unknown serials must not qualify.
 6. Update status after disconnect/reconnect. Troubleshooting must distinguish cable/power, missing driver, unauthorized/offline ADB, unsupported device and installation failures.
 
 ### 2.2 Step 2 — Collect Logs
@@ -249,10 +249,12 @@ Keep device and collection states separate: disconnect after ZIP completion must
 
 ### 5.1 Device profile
 
-`config/devices.json` — illustrative values, not verified hardware IDs:
+`config/devices.json` — current read-only connection profile; full release approval remains separate:
 
 ```json
 {
+  "productionConfirmed": false,
+  "connectionEnabled": true,
   "devices": [
     {
       "product": "SAMO",
@@ -260,6 +262,7 @@ Keep device and collection states separate: disconnect after ZIP completion must
       "platform": "QRB5165",
       "vid": "0x05C6",
       "pid": "0x901D",
+      "pids": ["0x901D", "0x901E"],
       "adbInterfaceNumber": null,
       "versionFile": "/etc/aerora-version"
     }
@@ -267,16 +270,27 @@ Keep device and collection states separate: disconnect after ZIP completion must
 }
 ```
 
-PID `0x901D` is the previously discussed SAMO value; VID `0x05C6` is provisional. Confirm actual production USB IDs, ADB interface number (`MI_XX` if composite), serial mapping and supported firmware revisions before release. Do not add other PIDs without validation. USB VID/PID cannot prove SoM identity by itself; use the confirmed production profile and product metadata.
+The connection profile retains VID `0x05C6` and accepts the requested PIDs
+`0x901D` and `0x901E`. `connectionEnabled` allows only discovery and ADB connection
+checks; `productionConfirmed`, driver approval and log approval remain false.
+A known ADB interface number is not required for this read-only connection step.
+Full firmware identity, interface mapping and production release qualification
+remain separate. VID/PID matching alone must never set Connected: the same
+physical serial must also appear online in the bundled ADB listing.
 
 ### 5.2 Driver management
 
-Use SetupAPI/Configuration Manager to enumerate the target devnode, hardware/compatible IDs and driver/problem status even when ADB is not functional. Treat libusb enumeration as supplementary, not the sole discovery mechanism. Handle notifications without blocking; debounce and refresh on arrival/removal.
+Use libusb descriptors as the primary VID/PID gate. Windows SetupAPI supplements
+physical serial resolution only for matching libusb-confirmed VID/PID pairs.
+Never claim/detach an interface or change configuration to perform discovery.
+Keep enumeration off the UI thread, debounce notifications and poll for recovery.
+A future driver-management step may inspect Windows driver/problem status, but
+must not infer an online ADB transport merely from a loaded composite driver.
 
 Bundle the genuine signed INF/CAT and any package-required files. Verify package identity, restrict installation to the expected ADB interface and use an absolute path. Example command, executed via a UAC-approved elevated helper:
 
 ```powershell
-pnputil /add-driver "C:\Program Files\SAMO Customer Tools\drivers\windows\samo_adb.inf" /install
+pnputil /add-driver "C:\Program Files\SAMO Customer Tools\drivers\samo_adb.inf" /install
 ```
 
 This stages/installs a driver package; verify the target device status afterward, as success exit alone is insufficient. Do not replace the USB composite parent or UVC interface driver, disable signature enforcement, or install unsigned/test drivers. Handle UAC refusal and required reconnect/reboot. Do not claim a driver is available until supplied by the project owner.

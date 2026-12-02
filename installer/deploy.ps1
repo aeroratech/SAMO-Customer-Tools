@@ -32,6 +32,6 @@ if ($Production) {
     if ((Get-AuthenticodeSignature "$Stage/SAMOCustomerTools.exe").Status -ne "Valid") { throw "Sign the application through release infrastructure before production deployment" }
     Set-Content "$Stage/RELEASE-APPROVED.txt" "Production staging checks passed; see Windows qualification report."
 } else {
-    Set-Content "$Stage/DEVELOPMENT-ONLY.txt" "Development package. Launch SAMOCustomerTools.exe --demo. Not production qualified."
+    Set-Content "$Stage/DEVELOPMENT-ONLY.txt" "Development package. Launch SAMOCustomerTools.exe for real USB detection; --demo is optional. Not production qualified."
 }
 Write-Host "Staged files: $Stage"

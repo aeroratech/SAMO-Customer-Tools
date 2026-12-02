@@ -13,6 +13,8 @@ public:
 
     bool productionReady() const { return _devices.value(QStringLiteral("productionConfirmed")).toBool(); }
 
+    bool connectionEnabled() const { return _devices.value(QStringLiteral("connectionEnabled")).toBool(); }
+
     bool logsApproved() const { return _logs.value(QStringLiteral("approved")).toBool(); }
 
     QString supportRecipient() const { return _support.value(QStringLiteral("recipient")).toString(); }

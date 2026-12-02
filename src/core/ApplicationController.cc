@@ -27,10 +27,14 @@ ApplicationController::ApplicationController(bool demo, const QString& directory
                                         : output;
     _status = tr("Waiting for SAMO device...");
     connect(&_usb, &UsbManager::devicesChanged, this, &ApplicationController::_onDevices);
+    connect(&_usb, &UsbManager::discoveryFailed, this, [this](const QString& error) {
+        _onDevices({});
+        _deviceStatus(QStringLiteral("Error"), error);
+    });
     connect(&_adb, &AdbManager::finished, this, &ApplicationController::_onAdb);
     connect(&_driver, &DriverManager::installationFinished, this, [this](bool ok, const QString& message) {
         emit notice(tr("Driver installation"), message);
-        _onDevices(_usb.enumerateDevices());
+        _usb.refresh();
         if (!ok) {
             _deviceStatus(QStringLiteral("Error"), message);
         }
@@ -167,10 +171,8 @@ void ApplicationController::start()
                   tr("Production mode requires Windows 10/11 x64. Launch with --demo for development."));
     return;
 #endif
-    if (!_config.productionReady()) {
-        _deviceStatus(
-            QStringLiteral("Error"),
-            tr("Production USB profile is unconfirmed. Obtain the approved configuration before connecting."));
+    if (!_config.connectionEnabled()) {
+        _deviceStatus(QStringLiteral("Error"), tr("USB connection is disabled in the application configuration."));
         return;
     }
     _usb.startMonitoring(_config.deviceProfile());
@@ -308,20 +310,13 @@ void ApplicationController::_resolveDevice(int index, bool userSelection)
         _deviceStatus(QStringLiteral("DriverMissing"), tr("SAMO USB detected. The approved ADB driver is required."));
         return;
     }
-    if (_device.serial.isEmpty()) {
-        _deviceStatus(
-            QStringLiteral("UnsupportedDevice"),
-            tr("USB serial mapping is ambiguous. Contact support; no camera will be selected automatically."));
-        return;
-    }
     _deviceStatus(QStringLiteral("AdbConnecting"), tr("Checking SAMO connection..."));
     _refreshAdb();
 }
 
 void ApplicationController::_refreshAdb()
 {
-    if (_demo || busy() || _adb.busy() || _selected < 0 || _device.serial.isEmpty() ||
-        _deviceState == QStringLiteral("DriverMissing")) {
+    if (_demo || busy() || _adb.busy() || _selected < 0 || _deviceState == QStringLiteral("DriverMissing")) {
         return;
     }
     _adbStage = AdbStage::Listing;
@@ -340,11 +335,25 @@ void ApplicationController::_onAdb(quint64 id, bool ok, const QByteArray& output
         return;
     }
     if (_adbStage == AdbStage::Listing) {
+        _adbStage = AdbStage::None;
+        int matchingSerials = 0;
+        for (const auto& value : _devices) {
+            if (value.toMap().value(QStringLiteral("serial")).toString() == _device.serial) {
+                ++matchingSerials;
+            }
+        }
+        if (_device.serial.isEmpty() || matchingSerials != 1) {
+            _deviceStatus(QStringLiteral("UsbDetected"), tr("SAMO USB detected, but its serial number cannot be "
+                                                            "matched uniquely. Check the USB connection and retry."));
+            return;
+        }
         QString state;
         bool usb = false;
+        int matchingTransports = 0;
         for (const auto& line : QString::fromUtf8(output).split(QLatin1Char('\n'))) {
             const auto columns = line.simplified().split(QLatin1Char(' '));
             if (columns.size() >= 2 && columns.first() == _device.serial) {
+                ++matchingTransports;
                 state = columns.at(1);
                 usb = AdbManager::matchesUsbTransport(line, _device.serial,
 #ifdef Q_OS_WIN
@@ -353,8 +362,12 @@ void ApplicationController::_onAdb(quint64 id, bool ok, const QByteArray& output
                                                       false
 #endif
                 );
-                break;
             }
+        }
+        if (matchingTransports > 1) {
+            _deviceStatus(QStringLiteral("UsbDetected"), tr("Multiple connections use the same device serial. "
+                                                            "Disconnect the extra device or connection and retry."));
+            return;
         }
         if (state == QStringLiteral("unauthorized")) {
             _deviceStatus(QStringLiteral("AdbUnauthorized"), tr("Allow USB debugging on the SAMO device, then retry."));
@@ -369,28 +382,11 @@ void ApplicationController::_onAdb(quint64 id, bool ok, const QByteArray& output
                           tr("Waiting for a matching USB ADB transport. Check the cable and power."));
             return;
         }
-        _adbStage = AdbStage::Verifying;
-        _deviceStatus(QStringLiteral("VerifyingDevice"), tr("AdbStage::Verifying SAMO identity..."));
-        // finished can arrive before QProcess transitions to NotRunning after timeout; defer to event loop.
-        QTimer::singleShot(0, this, [this] {
-            if (_adbStage == AdbStage::Verifying && !busy()) {
-                _request = _adb.verifyDevice(_device.serial);
-            }
-        });
-    } else if (_adbStage == AdbStage::Verifying) {
-        auto device = DeviceInfo::parseVersion(QString::fromUtf8(output));
         const auto profile = _config.deviceProfile();
-        if (device.product != QStringLiteral("SAMO") ||
-            device.brand != profile.value(QStringLiteral("brand")).toString() || device.firmware.isEmpty()) {
-            _deviceStatus(QStringLiteral("UnsupportedDevice"),
-                          tr("Device identity does not match the approved SAMO profile."));
-            return;
-        }
-        device.serial = _device.serial;
-        device.usbPath = _device.usbPath;
-        _device = device;
-        _deviceStatus(QStringLiteral("Connected"), tr("SAMO connected and verified."));
+        _device.product = profile.value(QStringLiteral("product")).toString();
+        _device.brand = profile.value(QStringLiteral("brand")).toString();
         _adbStage = AdbStage::None;
+        _deviceStatus(QStringLiteral("Connected"), tr("SAMO connected."));
     }
 }
 
@@ -465,6 +461,7 @@ void ApplicationController::retry()
     } else if (_demo) {
         setDemoConnected(true);
     } else {
+        _usb.refresh();
         _refreshAdb();
     }
 }
