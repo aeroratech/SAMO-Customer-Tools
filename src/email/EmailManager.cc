@@ -40,10 +40,9 @@ QString EmailManager::subject(const EmailRequest& r)
 QString EmailManager::body(const EmailRequest& r)
 {
     return QStringLiteral(
-               "Dear SAMO Support Team,\n\nPlease find the diagnostic logs attached.\n\nCustomer Email: %1\nProduct: "
-               "SAMO\nSerial Number: %2\nFirmware Version: %3\nCustomer Tools Version: %4\n\nIssue "
-               "Description:\n%5\n\nAttachment: %6\n")
-        .arg(r.customer, r.device.serial, r.device.firmware, QStringLiteral(SAMO_VERSION), r.description,
+               "Dear SAMO Support Team,\n\nPlease find the diagnostic logs attached.\n\nCustomer Email: %1\n"
+               "Serial Number: %2\nCustomer Tools Version: %3\n\nIssue Description:\n%4\n\nAttachment: %5\n")
+        .arg(r.customer, r.device.serial, QStringLiteral(SAMO_VERSION), r.description,
              QFileInfo(r.attachment).fileName());
 }
 

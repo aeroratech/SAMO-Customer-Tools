@@ -128,9 +128,7 @@ Dear SAMO Support Team,
 Please find the diagnostic logs attached.
 
 Customer Email: <customer email>
-Product: SAMO
 Serial Number: <serial>
-Firmware Version: <firmware>
 Customer Tools Version: <tool version>
 
 Issue Description:

@@ -109,7 +109,7 @@ ScrollView {
             Layout.fillWidth: true
             color: Theme.secondaryText
             font.pixelSize: Theme.px(12)
-            text: qsTr("SAMO  ·  %1  ·  Firmware %2").arg(root.controller.serial).arg(root.controller.firmware)
+            text: qsTr("Serial Number: %1").arg(root.controller.serial)
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }
