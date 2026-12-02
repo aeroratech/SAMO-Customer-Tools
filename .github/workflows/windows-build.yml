@@ -116,6 +116,38 @@ jobs:
                   }
                   if ($process.ExitCode -ne 0) { throw "Deployed application exited with $($process.ExitCode)" }
 
+            - name: Build Windows installer
+              env:
+                  APPLICATION_VERSION: ${{ steps.configure.outputs.version }}
+              run: |
+                  $compiler = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
+                  if ($compiler) {
+                      $compilerPath = $compiler.Source
+                  } else {
+                      $compilerPath = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+                  }
+                  if (!(Test-Path -LiteralPath $compilerPath)) {
+                      throw 'Inno Setup compiler is missing from the Windows runner'
+                  }
+                  & $compilerPath 'installer/setup.iss'
+                  if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed' }
+                  $filename = "SAMO_Customer_Tools_v${env:APPLICATION_VERSION}_Windows_x64_Development.exe"
+                  $installer = Get-Item -LiteralPath (Join-Path 'dist' $filename) -ErrorAction Stop
+                  if ($installer.Length -eq 0) { throw 'Windows installer is empty' }
+                  $checksum = Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256
+                  "$($checksum.Hash.ToLowerInvariant()) *$($installer.Name)" |
+                      Set-Content -LiteralPath "$($installer.FullName).sha256" -Encoding ascii
+
+            - name: Upload Windows installer
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: Samo-Customer-Tools-v${{ steps.configure.outputs.version }}-Windows-x64-Installer-Development
+                  path: |
+                      dist/SAMO_Customer_Tools_v*_Windows_x64_Development.exe
+                      dist/SAMO_Customer_Tools_v*_Windows_x64_Development.exe.sha256
+                  if-no-files-found: error
+                  retention-days: 14
+
             - name: Upload development package
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:

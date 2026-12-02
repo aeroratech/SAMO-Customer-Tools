@@ -208,3 +208,19 @@ state. The workflow smoke check also verifies that the packaged image loads.
 Collect Logs and Support use their wireframe header, numbered-step treatment and
 36-pixel actions; Support uses the reference heading. See
 [artwork provenance and edit prompt](../reference/CONNECTION_ARTWORK.md).
+
+## 2026-12-02: Windows installer artifact in CI
+
+After staging and smoke-testing the deployed application, Windows Build invokes
+the Windows runner's Inno Setup compiler on installer/setup.iss. The workflow
+fails if compilation fails or the versioned installer is missing or empty, writes
+an SHA-256 checksum, and uploads both files as a separate Installer-Development
+artifact. The portable Development artifact remains available. This does not
+enable production packaging or add signing credentials.
+
+Local validation checks the workflow with actionlint and reviews the compiler
+lookup, versioned filename and artifact paths against setup.iss. Inno Setup
+compilation, installation and clean Windows qualification require a Windows run.
+
+References: [Windows 2022 runner software](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md),
+[Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).
