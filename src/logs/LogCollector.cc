@@ -160,20 +160,29 @@ void LogCollector::_nextItem()
     const auto item = _items.at(_index).toObject();
     emit progress(_index, _items.size(), tr("Collecting %1").arg(item.value(QStringLiteral("id")).toString()));
     const auto local = QDir(workspace()).filePath(item.value(QStringLiteral("local")).toString());
+    // Keep the destination itself absent so ADB does not add a second camera directory.
     if (!QDir().mkpath(QFileInfo(local).absolutePath())) {
         _fail(tr("Cannot create the local log folder."));
         return;
     }
     if (_demo) {
         const auto generation = _generation;
-        QTimer::singleShot(80, this, [this, generation, local] {
+        const bool cameraDirectory = item.value(QStringLiteral("remote")).toString() == QStringLiteral("/data/camera");
+        QTimer::singleShot(80, this, [this, generation, local, cameraDirectory] {
             if (!_busy || generation != _generation) {
                 return;
             }
-            QFile f(local);
             const QByteArray bytes("DEMO diagnostic sample - no real customer data.\n");
-            bool ok = f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
-            f.close();
+            const QStringList files = cameraDirectory
+                                          ? QStringList{QDir(local).filePath(QStringLiteral("log/demo.log")),
+                                                        QDir(local).filePath(QStringLiteral("usb_disconnect.log"))}
+                                          : QStringList{local};
+            bool ok = true;
+            for (const auto& path : files) {
+                QFile file(path);
+                ok = QDir().mkpath(QFileInfo(path).absolutePath()) && file.open(QIODevice::WriteOnly) &&
+                     file.write(bytes) == bytes.size() && ok;
+            }
             _itemDone(ok, bytes, tr("Could not write demo diagnostics."));
         });
         return;
@@ -202,6 +211,10 @@ void LogCollector::_itemDone(bool ok, const QByteArray& output, const QString& e
         QSaveFile file(local);
         ok = file.open(QIODevice::WriteOnly) && file.write(output) == output.size() && file.commit();
     }
+    if (ok && item.value(QStringLiteral("remote")).toString() == QStringLiteral("/data/camera") &&
+        !QFileInfo(local).isDir()) {
+        ok = false;
+    }
     if (ok && !QFileInfo::exists(local)) {
         ok = false;
     }
@@ -227,7 +240,7 @@ void LogCollector::_itemDone(bool ok, const QByteArray& output, const QString& e
     if (QFileInfo(local).isFile()) {
         itemSize = QFileInfo(local).size();
     } else {
-        QDirIterator it(local, QDir::Files, QDirIterator::Subdirectories);
+        QDirIterator it(local, QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             it.next();
             itemSize += it.fileInfo().size();

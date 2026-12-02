@@ -292,6 +292,8 @@ void ApplicationController::_resolveDevice(int index, bool userSelection)
                        (!_retrySerial.isEmpty() && _retrySerial != serial))) {
         _archivePath.clear();
         _archiveDevice = {};
+        _sharingConsent = false;
+        _emailState = QStringLiteral("Ready");
         _retrySerial.clear();
         _collectionState = QStringLiteral("Idle");
     }
@@ -440,6 +442,8 @@ void ApplicationController::collectLogs()
     _adb.cancel();
     _archivePath.clear();
     _archiveDevice = {};
+    _sharingConsent = false;
+    _emailState = QStringLiteral("Ready");
     _busy = true;
     _cancelled = false;
     _collectDevice = _device;
@@ -480,6 +484,23 @@ void ApplicationController::cancel()
     }
 }
 
+QString ApplicationController::privacyStatement() const
+{
+    return tr(
+        "This app does not collect or analyze user data. Diagnostic logs are collected only at your request "
+        "and used solely to investigate and resolve problems encountered during product use. Logs remain "
+        "on your computer until you choose to share them with support.");
+}
+
+void ApplicationController::setSharingConsent(bool consent)
+{
+    const bool accepted = consent && _page == 2 && hasArchive();
+    if (_sharingConsent != accepted) {
+        _sharingConsent = accepted;
+        emit changed();
+    }
+}
+
 void ApplicationController::setCustomerEmail(const QString& email)
 {
     if (_customerEmail != email) {
@@ -503,10 +524,15 @@ EmailRequest ApplicationController::_emailRequest() const
 
 void ApplicationController::createEmailDraft(bool allowOversize)
 {
-    if (emailBusy()) {
+    if (busy() || emailBusy()) {
         return;
     }
-    if (!hasArchive() || !validCustomerEmail()) {
+    if (!_sharingConsent) {
+        emit notice(tr("Consent required"),
+                    tr("Please read the log use statement and give your consent before sharing diagnostic logs."));
+        return;
+    }
+    if (_page != 2 || !hasArchive() || !validCustomerEmail()) {
         emit notice(tr("Check support details"),
                     tr("Enter a valid customer email and collect a verified archive first."));
         return;

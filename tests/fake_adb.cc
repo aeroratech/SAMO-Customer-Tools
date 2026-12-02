@@ -14,12 +14,29 @@ int main(int argc, char** argv)
         return 0;
     }
     if (args.contains(QStringLiteral("COLLECT")) || args.contains(QStringLiteral("REQUIRED-FAIL"))) {
-        if (args.contains(QStringLiteral("/data/camera/usb_disconnect.log")) ||
-            args.contains(QStringLiteral("REQUIRED-FAIL"))) {
+        if (args.contains(QStringLiteral("dmesg")) || args.contains(QStringLiteral("REQUIRED-FAIL"))) {
             return 1;
         }
         if (args.contains(QStringLiteral("pull"))) {
-            const auto local = args.last();
+            auto local = args.last();
+            if (args.contains(QStringLiteral("/data/camera"))) {
+                if (QFileInfo(local).isDir()) {
+                    local = QDir(local).filePath(QStringLiteral("camera"));
+                }
+                for (const auto& name :
+                     {QStringLiteral("usb_disconnect.log"), QStringLiteral("log/nested/session log.txt"),
+                      QStringLiteral(".hidden-log"), QStringLiteral(".hidden/nested.log")}) {
+                    const auto path = QDir(local).filePath(name);
+                    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+                        return 1;
+                    }
+                    QFile file(path);
+                    if (!file.open(QIODevice::WriteOnly) || file.write("test diagnostics\n") != 17) {
+                        return 1;
+                    }
+                }
+                return QDir().mkpath(QDir(local).filePath(QStringLiteral("empty-subdir"))) ? 0 : 1;
+            }
             QDir().mkpath(QFileInfo(local).absolutePath());
             QFile f(local);
             if (!f.open(QIODevice::WriteOnly)) {

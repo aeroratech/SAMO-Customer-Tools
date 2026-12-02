@@ -51,7 +51,7 @@ ScrollView {
         Label {
             Layout.fillWidth: true
             color: Theme.secondaryText
-            text: qsTr("Diagnostics include device version, camera logs and approved system status. Images, video and device settings are outside this profile.")
+            text: qsTr("Diagnostics include the complete /data/camera folder, device version and approved system status. All files and subfolders in the camera log directory will be included.")
             wrapMode: Text.WordWrap
         }
         ProgressView {

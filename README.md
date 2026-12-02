@@ -90,7 +90,8 @@ that support window capture, such as an Xvfb X11 session.
 - `src/driver/`: approved package hashes, interface matching, catalog trust,
   worker-thread UAC/PnPUtil invocation and device rechecking. UVC and the USB
   composite parent driver must remain intact.
-- `src/logs/`: read-only command/path allowlists, unique temporary workspaces,
+- `src/logs/`: recursive ADB pull of the entire `/data/camera` directory into
+  `camera/` (including nested and hidden log files and empty directories), read-only command/path allowlists, unique temporary workspaces,
   storage/size checks, per-item outcomes and a manifest.
 - `src/archive/`: worker-thread libzip compression, full entry reads and size/CRC
   verification, safe relative paths, symlink rejection, same-filesystem publication,
@@ -104,6 +105,16 @@ collections remove partial temporary payloads. Completed ZIPs survive disconnect
 mail failure and application exit. The application log is stored in Qt's
 `AppLocalDataLocation`, rotates at 1 MiB, and retains one previous file. Raw ADB
 payloads are not written to the application log.
+
+## Log use and sharing consent
+
+The app does not collect or analyze user data. Diagnostic logs are collected only
+at the user's request and used solely to investigate and resolve product-use
+problems. The final Support page displays this declaration with an unchecked
+consent control. App-initiated sharing is blocked in both QML and C++ until the
+user agrees. Agreement alone sends nothing; the customer reviews and sends the
+attached ZIP in the mail client. Consent is reset for a new collection or device.
+Local collection and export remain available without sharing consent.
 
 ## Production inputs
 

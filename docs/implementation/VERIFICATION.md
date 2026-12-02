@@ -104,3 +104,21 @@ matches the selected physical SetupAPI devnode. Ambiguous mappings are rejected.
 - Application/installer signing and recorded clean Windows qualification.
 
 Do not distribute the development package as a production-qualified release.
+
+## 2026-12-02: complete camera logs and sharing consent
+
+The required camera item now pulls the complete `/data/camera` directory into
+`camera/`, preserving root, nested and hidden log files and empty directories. The redundant separate
+USB log item was removed and profileVersion advanced to 2. Configuration and ADB
+share one exact remote-path allowlist. Collection creates only the destination's
+parent to avoid `camera/camera` nesting; manifest sizes include hidden files.
+
+The final Support page displays the product-troubleshooting-only declaration and
+an unchecked agreement control. The controller blocks sharing without consent,
+including the large-attachment continuation. Consent alone sends nothing and is
+cleared for new collections or device changes. Local export remains available.
+The existing transfer remains a user-reviewed mail draft; no upload API was added.
+
+Regression coverage includes full folder-to-ZIP content checks, manifest sizes,
+unchecked/revoked consent, fresh consent after recollection, and QML button/checkbox
+bindings. PRD Sections 1.1, 2.3 and 6.1 and acceptance cases A21–A24 specify this design.

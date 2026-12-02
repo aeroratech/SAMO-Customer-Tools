@@ -45,10 +45,22 @@ bool ArchiveManager::verifyArchive(const QString& path)
     for (zip_uint64_t i = 0; valid && i < zip_uint64_t(zip_get_num_entries(archive, 0)); ++i) {
         zip_stat_t stat;
         zip_stat_init(&stat);
-        if (zip_stat_index(archive, i, 0, &stat) != 0 ||
-            !ConfigManager::safeRelativePath(QString::fromUtf8(stat.name))) {
+        if (zip_stat_index(archive, i, 0, &stat) != 0 || !stat.name) {
             valid = false;
             break;
+        }
+        auto relative = QString::fromUtf8(stat.name);
+        const bool directory = relative.endsWith(QLatin1Char('/'));
+        if (directory) {
+            relative.chop(1);
+        }
+        if (!ConfigManager::safeRelativePath(relative)) {
+            valid = false;
+            break;
+        }
+        if (directory) {
+            valid = stat.size == 0 && stat.crc == 0;
+            continue;
         }
         auto file = zip_fopen_index(archive, i, 0);
         if (!file) {
@@ -112,6 +124,10 @@ void ArchiveManager::createArchive(const QString& workspace, const QString& dest
                 break;
             }
             if (info.isDir()) {
+                if (zip_dir_add(archive, relative.toUtf8().constData(), ZIP_FL_ENC_UTF_8) < 0) {
+                    ok = false;
+                    break;
+                }
                 continue;
             }
             if (!info.isFile() || !info.canonicalFilePath().startsWith(root.canonicalPath() + QLatin1Char('/'))) {

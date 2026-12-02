@@ -1,3 +1,5 @@
+#include <zip.h>
+
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QTemporaryDir>
@@ -55,6 +57,7 @@ private slots:
     void invalidConfigurationCannotRetry();
     void windowsUsbCorrelation();
     void collectionOutcomes();
+    void cameraDirectoryArchive();
     void demoDisconnectRetry();
     void archiveRoundTrip();
     void archiveRejectsSymlinks();
@@ -257,6 +260,92 @@ void SamoTest::collectionOutcomes()
     QVERIFY(collector.workspace().isEmpty());
 }
 
+void SamoTest::cameraDirectoryArchive()
+{
+    QTemporaryDir root;
+    for (const auto& name : {QStringLiteral("devices.json"), QStringLiteral("support.json")}) {
+        QVERIFY(QFile::copy(QStringLiteral(SAMO_SOURCE_DIR "/config/") + name, root.filePath(name)));
+    }
+    QFile source(QStringLiteral(SAMO_SOURCE_DIR "/config/logs.json"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    auto profile = QJsonDocument::fromJson(source.readAll()).object();
+    bool cameraFound = false;
+    for (const auto& value : profile.value(QStringLiteral("items")).toArray()) {
+        const auto item = value.toObject();
+        if (item.value(QStringLiteral("id")).toString() == QStringLiteral("camera")) {
+            QCOMPARE(item.value(QStringLiteral("remote")).toString(), QStringLiteral("/data/camera"));
+            cameraFound = true;
+        }
+        QVERIFY(item.value(QStringLiteral("id")).toString() != QStringLiteral("usb"));
+    }
+    QVERIFY(cameraFound);
+    profile.insert(QStringLiteral("approved"), true);
+    QFile target(root.filePath(QStringLiteral("logs.json")));
+    QVERIFY(target.open(QIODevice::WriteOnly));
+    target.write(QJsonDocument(profile).toJson());
+    target.close();
+    ConfigManager config;
+    QVERIFY(config.load(root.path()));
+    const auto executable = QCoreApplication::applicationDirPath() + QStringLiteral("/samo-fake-adb")
+#ifdef Q_OS_WIN
+                            + QStringLiteral(".exe")
+#endif
+        ;
+    LogCollector collector(nullptr, executable);
+    QSignalSpy collected(&collector, &LogCollector::finished);
+    DeviceInfo device;
+    device.serial = QStringLiteral("COLLECT");
+    device.product = QStringLiteral("SAMO");
+    collector.start(device, config, false);
+    QTRY_COMPARE_WITH_TIMEOUT(collected.size(), 1, 10000);
+    QVERIFY2(collected.at(0).at(0).toBool(), qPrintable(collected.at(0).at(2).toString()));
+    const QStringList files = {QStringLiteral("camera/usb_disconnect.log"),
+                               QStringLiteral("camera/log/nested/session log.txt"),
+                               QStringLiteral("camera/.hidden-log"), QStringLiteral("camera/.hidden/nested.log")};
+    for (const auto& name : files) {
+        QVERIFY2(QFileInfo::exists(QDir(collector.workspace()).filePath(name)), qPrintable(name));
+    }
+    QVERIFY(!QFileInfo::exists(QDir(collector.workspace()).filePath(QStringLiteral("camera/camera"))));
+    QFile manifest(QDir(collector.workspace()).filePath(QStringLiteral("manifest.json")));
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    const auto entries = QJsonDocument::fromJson(manifest.readAll()).object().value(QStringLiteral("items")).toArray();
+    manifest.close();
+    for (const auto& value : entries) {
+        const auto entry = value.toObject();
+        if (entry.value(QStringLiteral("id")).toString() == QStringLiteral("camera")) {
+            QCOMPARE(entry.value(QStringLiteral("size")).toInteger(), qint64(files.size() * 17));
+        }
+    }
+    ArchiveManager archive;
+    QSignalSpy archived(&archive, &ArchiveManager::finished);
+    const auto destination = root.filePath(QStringLiteral("camera.zip"));
+    archive.createArchive(collector.workspace(), destination);
+    QTRY_COMPARE_WITH_TIMEOUT(archived.size(), 1, 10000);
+    QVERIFY(archived.at(0).at(0).toBool());
+    int error = 0;
+    auto zip = zip_open(destination.toUtf8().constData(), ZIP_RDONLY, &error);
+    QVERIFY(zip);
+    bool contentsMatch = zip_name_locate(zip, "camera/empty-subdir/", 0) >= 0;
+    for (const auto& name : files) {
+        auto entry = zip_fopen(zip, name.toUtf8().constData(), 0);
+        if (!entry) {
+            contentsMatch = false;
+            continue;
+        }
+        char bytes[64]{};
+        const auto count = zip_fread(entry, bytes, sizeof(bytes));
+        contentsMatch =
+            contentsMatch && count == 17 && QByteArray(bytes, int(count)) == QByteArray("test diagnostics\n");
+        zip_fclose(entry);
+    }
+    zip_close(zip);
+    QVERIFY(contentsMatch);
+    QVERIFY(!ConfigManager::allowedPullPath(QStringLiteral("/data")));
+    QVERIFY(!ConfigManager::allowedPullPath(QStringLiteral("/data/camera/../private")));
+    AdbManager adb(nullptr, executable);
+    QVERIFY(!adb.pull(device.serial, QStringLiteral("/data"), root.filePath(QStringLiteral("outside")), 1000));
+}
+
 void SamoTest::demoDisconnectRetry()
 {
     QTemporaryDir output;
@@ -348,14 +437,30 @@ void SamoTest::demoWorkflow()
     controller.setDemoConnected(false);
     QVERIFY(QFile::exists(controller.archivePath()));
     controller.setCustomerEmail(QStringLiteral("test@example.com"));
+    QSignalSpy notices(&controller, &ApplicationController::notice);
+    controller.createEmailDraft();
+    QCOMPARE(controller.emailState(), QStringLiteral("Ready"));
+    QCOMPARE(notices.size(), 1);
+    QVERIFY(notices.at(0).at(1).toString().contains(QStringLiteral("consent"), Qt::CaseInsensitive));
+    QVERIFY(!controller.sharingConsent());
+    controller.setSharingConsent(true);
+    QVERIFY(controller.sharingConsent());
     controller.createEmailDraft();
     QCOMPARE(controller.emailState(), QStringLiteral("ManualRequired"));
+    controller.setSharingConsent(false);
+    notices.clear();
+    controller.createEmailDraft(true);
+    QCOMPARE(notices.size(), 1);
+    QVERIFY(notices.at(0).at(1).toString().contains(QStringLiteral("consent"), Qt::CaseInsensitive));
+    controller.setSharingConsent(true);
+
     controller.back();
     controller.back();
     controller.setDemoConnected(true);
     QTRY_VERIFY(controller.canNext());
     controller.next();
     controller.collectLogs();
+    QVERIFY(!controller.sharingConsent());
     controller.cancel();
     QVERIFY(!controller.busy());
     QCOMPARE(controller.collectionState(), QStringLiteral("Cancelled"));

@@ -41,6 +41,7 @@ public:
     QString error() const { return _error; }
 
     static bool safeRelativePath(const QString& path);
+    static bool allowedPullPath(const QString& path);
     static bool allowedCommand(const QStringList& args);
 
 private:

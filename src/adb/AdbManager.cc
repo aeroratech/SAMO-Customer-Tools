@@ -131,9 +131,7 @@ quint64 AdbManager::executeShell(const QString& serial, const QStringList& args,
 
 quint64 AdbManager::pull(const QString& serial, const QString& remote, const QString& local, int timeoutMs)
 {
-    if (serial.isEmpty() || !QStringList{QStringLiteral("/etc/aerora-version"), QStringLiteral("/data/camera/log"),
-                                         QStringLiteral("/data/camera/usb_disconnect.log")}
-                                 .contains(remote)) {
+    if (serial.isEmpty() || !ConfigManager::allowedPullPath(remote)) {
         return 0;
     }
     return _run({QStringLiteral("-s"), serial, QStringLiteral("pull"), remote, local}, timeoutMs);

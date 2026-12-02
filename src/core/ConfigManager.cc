@@ -29,6 +29,11 @@ bool ConfigManager::safeRelativePath(const QString& path)
     return true;
 }
 
+bool ConfigManager::allowedPullPath(const QString& path)
+{
+    return path == QStringLiteral("/etc/aerora-version") || path == QStringLiteral("/data/camera");
+}
+
 bool ConfigManager::allowedCommand(const QStringList& args)
 {
     const QList<QStringList> approved = {{QStringLiteral("dmesg")},
@@ -129,9 +134,7 @@ bool ConfigManager::load(const QString& directory)
             }
         } else if (type == QStringLiteral("pull")) {
             const auto remote = item.value(QStringLiteral("remote")).toString();
-            const QStringList approved = {QStringLiteral("/etc/aerora-version"), QStringLiteral("/data/camera/log"),
-                                          QStringLiteral("/data/camera/usb_disconnect.log")};
-            if (!approved.contains(remote)) {
+            if (!allowedPullPath(remote)) {
                 return invalid(QObject::tr("Remote path is outside the diagnostic allowlist."));
             }
         } else {

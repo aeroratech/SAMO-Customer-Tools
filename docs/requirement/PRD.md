@@ -14,6 +14,14 @@ The v1.0 workflow consists of exactly three pages: **Connect → Collect Logs �
 
 Out of scope: Linux, macOS, Windows ARM64/x86, firmware updates, live video, device configuration, cloud upload, account login, automatic updates and direct SMTP delivery. Do not modify camera firmware or settings.
 
+### 1.1 Data use and privacy declaration
+
+The application does not collect or analyze user data. Diagnostic logs are collected only at the user's request and are used solely to investigate and resolve problems encountered during product use. The application must not use logs for user profiling, behavioral analytics, advertising, or unrelated purposes.
+
+Logs remain on the customer's computer unless the customer explicitly agrees to share them with support. The application must not automatically upload logs or send email. Customer Email and Issue Description are used only to prepare the customer-requested support message.
+
+The declaration must appear on the final in-app log-sharing page (Support), immediately before the sharing actions, together with an unchecked consent control. The consent design and enforcement requirements are specified in Section 2.3.
+
 ## 2. User interface and workflow
 
 Use one main window, a persistent three-step indicator, consistent blue/gray styling, a central page area and navigation footer. Suggested initial size 900 × 680 logical pixels; support resizing, high DPI, keyboard navigation and accessible text. Use QML for presentation and C++ for device and file operations. All UI strings should be translation-ready.
@@ -28,7 +36,9 @@ flowchart TD
     E --> F[Collect logs]
     F --> G[Create and verify ZIP]
     G --> H[Contact Support]
-    H --> I[Open email draft with attachment]
+    H --> K{Log sharing consent?}
+    K -- Yes --> I[Open email draft with attachment]
+    K -- No --> H
     H --> J[Open log folder or Save As]
 ```
 
@@ -77,6 +87,18 @@ Start collection when the customer presses `Collect Logs` (not automatically on 
 ![Support page wireframe](assets/support-wireframe.svg)
 
 Fields: required `Customer Email`, optional `Issue Description`, read-only device information, ZIP filename/size and local path. The recipient is a configured support email address, not the customer's address. Validate customer email reasonably; do not imply that it changes the sender account in the local mail client.
+
+**Final page design — log use declaration and consent:**
+
+- Keep the third workflow step named `Support`; use `Share diagnostic logs` as the page heading.
+- Show device information and the ZIP filename, size and path, followed by a `Log Use and Consent` group immediately before sharing actions. Render the full declaration as wrapping, accessible plain text; do not hide it in a tooltip or external link.
+- Declaration copy: `This app does not collect or analyze user data. Diagnostic logs are collected only at your request and used solely to investigate and resolve problems encountered during product use. Logs remain on your computer until you choose to share them with support.`
+- Checkbox copy: `I agree to share these logs solely for product troubleshooting.` The checkbox must be unchecked initially; entering the page, collecting logs or loading an archive must never imply agreement.
+- Enable `Create Email Draft` only when the current verified archive exists, Customer Email is valid, consent is checked, and no collection/export/mail operation is active. Unchecking consent disables sharing immediately.
+- The C++ controller must enforce the same consent requirement, including direct action calls and callbacks after a large-attachment warning. UI button disabling alone is insufficient.
+- Consent applies only to the current archive and device. Clear it before every new collection/retry and when a different device invalidates the archive. Do not persist consent across application sessions or silently reuse it for another archive.
+- Checking consent must not initiate transmission. The existing sharing mechanism opens a draft with the ZIP attachment; the customer still reviews and sends it in the mail client. A future app-managed upload must enforce this same gate and requires a separately specified destination/API.
+- Local collection, `Open Log Folder`, `Save As`, `Back` and `Finish` remain available without sharing consent. Declining consent must not delete the archive or prevent local export. Manual sharing outside the app remains under the customer's control.
 
 Actions: `Create Email Draft`, `Open Log Folder`, `Save As`, `Copy Email Content`, `Back`, `Finish`. Use Simple MAPI with a compatible client, opening a compose window with the ZIP attachment and letting the customer confirm/send. Never report mail sent just because a compose window opened. If unavailable or rejected, keep the ZIP and provide manual sending instructions (including for webmail); a `mailto:` link alone cannot reliably attach a local file.
 
@@ -273,31 +295,30 @@ Parse key/value records without evaluating them as code. Confirm `PRODUCTNAME=SA
 
 ### 6.1 Configurable allowlist
 
-`config/logs.json` — candidate paths from planning, to be confirmed by firmware owner; collect no broad directories by default.
+`config/logs.json` — `/data/camera` is the confirmed product log directory. Pull the entire directory recursively, including all files, nested subdirectories, empty directories and hidden log files, into `camera/` in the local workspace. Do not limit collection to `/data/camera/log` or pull USB logs separately; those files are already included in the directory tree. Other diagnostic items and production limits remain subject to release approval.
 
 ```json
 {
-  "profileVersion": 1,
+  "profileVersion": 2,
   "items": [
     {"id":"version","type":"pull","remote":"/etc/aerora-version","local":"device/aerora-version","required":true},
-    {"id":"camera","type":"pull","remote":"/data/camera/log","local":"camera","required":true},
-    {"id":"usb","type":"pull","remote":"/data/camera/usb_disconnect.log","local":"usb/usb_disconnect.log","required":false},
+    {"id":"camera","type":"pull","remote":"/data/camera","local":"camera","required":true},
     {"id":"kernel","type":"shell","args":["dmesg"],"local":"system/dmesg.txt","required":false},
     {"id":"services","type":"shell","args":["systemctl","--failed"],"local":"system/failed_services.txt","required":false}
   ]
 }
 ```
 
-Before enabling these items in production, confirm exact paths, log types, permissions and retention/size limits. `/var/log` is a possible source, but do not recursively pull it wholesale without privacy review and an explicit allowlist. Optional additional diagnostics: `uname -a`, `df -h`, `free -m`, bounded `journalctl -b --no-pager -n <approved-limit>`. Restrict commands to known approved read-only operations; do not accept arbitrary customer shell input. Exclude images/video, encryption keys, credentials and unrelated personal data. Review existing logs for sensitive content and redact where feasible.
+Before enabling the profile in production, confirm read permissions, retention/size limits and the remaining diagnostic items. The firmware must keep `/data/camera` dedicated to product diagnostics; the application pulls its entire contents without filtering filenames or extensions. `/var/log` is a possible source, but do not recursively pull it wholesale without privacy review and an explicit allowlist. Optional additional diagnostics: `uname -a`, `df -h`, `free -m`, bounded `journalctl -b --no-pager -n <approved-limit>`. Restrict commands to known approved read-only operations; do not accept arbitrary customer shell input. The product diagnostic directory and approved system outputs must not contain images/video, encryption keys, credentials or unrelated personal data. Review the device logging policy for sensitive content before release; do not claim that recursive pull performs content redaction.
 
 Example pull:
 
 ```bash
-adb -s <serial> pull /data/camera/log <local-workspace>/camera
+adb -s <serial> pull /data/camera <local-workspace>/camera
 adb -s <serial> pull /etc/aerora-version <local-workspace>/device/aerora-version
 ```
 
-Create required local parent directories; test directory pull semantics to avoid duplicate nesting. Set bounded per-operation timeouts, size limits and available disk-space checks. If file size is unknown use indeterminate progress. Record failure reason in manifest and local tool log; do not include secrets in tool logs.
+Create required local parent directories, leaving the `camera` destination absent before the directory pull so the archive contains `camera/<device-relative-path>` rather than `camera/camera/...`. A failed or incomplete required directory pull must block publication rather than silently omit files. Set bounded per-operation timeouts, size limits and available disk-space checks. If file size is unknown use indeterminate progress. Record failure reason in manifest and local tool log; do not include secrets in tool logs.
 
 ### 6.2 Archive output
 
@@ -309,8 +330,10 @@ Filename example: `SAMO_SN123456_v1.6.4_20261201_114300.zip` (illustrative seria
 SAMO_SN123456_v1.6.4_20261201_114300.zip
 ├── manifest.json
 ├── device/aerora-version
-├── camera/...
-├── usb/usb_disconnect.log
+├── camera/
+│   ├── log/...
+│   ├── usb_disconnect.log
+│   └── ...
 ├── system/dmesg.txt
 ├── system/failed_services.txt
 └── tool/collection.log
@@ -383,6 +406,10 @@ Work incrementally. Build and run tests at each checkpoint; do not implement all
 | A18 | Privacy and security | No automatic transmission, no unapproved files, no device writes |
 | A19 | UI at different scaling and sizes | No clipped controls; accessible focus; correct left-rear vertical USB schematic |
 | A20 | Fresh install/uninstall | No missing DLLs; no unintended removal of customer archives or other drivers |
+| A21 | Support page opens with a verified archive | Full log-use declaration visible; consent unchecked; sharing action disabled |
+| A22 | Customer agrees, declines or calls sharing directly without agreement | Only explicit agreement permits app-initiated sharing; backend blocks attempts without consent; checking consent alone sends nothing |
+| A23 | Consent revoked, new collection/retry or different device | Sharing disabled on revocation; new archive/device requires fresh consent; local ZIP/export remain available |
+| A24 | Recursive `/data/camera` collection | Root, nested and hidden log files preserved in `camera/`; no duplicate nesting or separate duplicate USB item |
 
 ## 11. Inputs required before production release
 

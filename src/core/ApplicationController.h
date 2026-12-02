@@ -40,6 +40,8 @@ class ApplicationController : public QObject
     Q_PROPERTY(bool validCustomerEmail READ validCustomerEmail NOTIFY changed)
     Q_PROPERTY(QString supportRecipient READ supportRecipient NOTIFY changed)
     Q_PROPERTY(bool emailBusy READ emailBusy NOTIFY changed)
+    Q_PROPERTY(QString privacyStatement READ privacyStatement CONSTANT)
+    Q_PROPERTY(bool sharingConsent READ sharingConsent WRITE setSharingConsent NOTIFY changed)
 public:
     explicit ApplicationController(bool demo, const QString& configDirectory, const QString& outputDirectory = {},
                                    QObject* parent = nullptr);
@@ -92,6 +94,12 @@ public:
 
     bool emailBusy() const { return _mail.busy(); }
 
+    QString privacyStatement() const;
+
+    bool sharingConsent() const { return _sharingConsent; }
+
+    void setSharingConsent(bool consent);
+
     void setCustomerEmail(const QString& email);
     void setIssueDescription(const QString& text);
     Q_INVOKABLE void start();
@@ -140,6 +148,7 @@ private:
     QVariantList _devices, _pendingDevices;
     bool _usbRefreshPending = false;
     bool _exporting = false;
+    bool _sharingConsent = false;
     QString _status, _operation, _archivePath, _outputDirectory, _customerEmail, _description, _retrySerial;
     QString _deviceState = QStringLiteral("Disconnected"), _collectionState = QStringLiteral("Idle"),
             _emailState = QStringLiteral("Ready");

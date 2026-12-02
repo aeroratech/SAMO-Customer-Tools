@@ -108,7 +108,38 @@ int main(int argc, char** argv)
                 workflowStep = 3;
             } else if (workflowStep == 3 && controller.hasArchive()) {
                 controller.next();
+                controller.setCustomerEmail(QStringLiteral("demo@example.com"));
                 workflowStep = 4;
+            } else if (workflowStep == 4) {
+                const auto root = engine.rootObjects().first();
+                const auto consent = root->findChild<QObject*>(QStringLiteral("sharingConsent"));
+                const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
+                if (!consent || !draft || consent->property("checked").toBool() ||
+                    draft->property("enabled").toBool()) {
+                    app.exit(5);
+                    return;
+                }
+                controller.setSharingConsent(true);
+                workflowStep = 5;
+            } else if (workflowStep == 5) {
+                const auto root = engine.rootObjects().first();
+                const auto consent = root->findChild<QObject*>(QStringLiteral("sharingConsent"));
+                const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
+                if (!consent || !draft || !consent->property("checked").toBool() ||
+                    !draft->property("enabled").toBool() || controller.emailState() != QStringLiteral("Ready")) {
+                    app.exit(5);
+                    return;
+                }
+                controller.setSharingConsent(false);
+                workflowStep = 6;
+            } else if (workflowStep == 6) {
+                const auto root = engine.rootObjects().first();
+                const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
+                if (!draft || draft->property("enabled").toBool()) {
+                    app.exit(5);
+                    return;
+                }
+                workflowStep = 7;
                 workflow.stop();
             }
         });
@@ -117,7 +148,7 @@ int main(int argc, char** argv)
     if (parser.isSet(QStringLiteral("smoke-test")) || parser.isSet(QStringLiteral("screenshot"))) {
         QTimer::singleShot(2200, &app, [&] {
             int code =
-                parser.isSet(QStringLiteral("smoke-workflow")) && (workflowStep != 4 || controller.page() != 2) ? 3 : 0;
+                parser.isSet(QStringLiteral("smoke-workflow")) && (workflowStep != 7 || controller.page() != 2) ? 3 : 0;
             if (parser.isSet(QStringLiteral("screenshot"))) {
                 auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
                 if (!window || !window->grabWindow().save(parser.value(QStringLiteral("screenshot")))) {

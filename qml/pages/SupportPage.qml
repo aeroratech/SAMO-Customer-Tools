@@ -17,7 +17,7 @@ ScrollView {
         Label {
             font.bold: true
             font.pixelSize: Theme.px(27)
-            text: qsTr("Contact Support")
+            text: qsTr("Share diagnostic logs")
         }
         Label {
             Layout.fillWidth: true
@@ -110,13 +110,40 @@ ScrollView {
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }
+        GroupBox {
+            Layout.fillWidth: true
+            title: qsTr("Log Use and Consent")
+
+            contentItem: ColumnLayout {
+                spacing: Theme.px(8)
+
+                Label {
+                    Layout.fillWidth: true
+                    text: root.controller.privacyStatement
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                CheckBox {
+                    id: sharingConsent
+                    Accessible.name: text
+                    Layout.fillWidth: true
+                    checked: root.controller.sharingConsent
+                    enabled: root.controller.hasArchive && !root.controller.emailBusy && !root.controller.busy
+                    objectName: "sharingConsent"
+                    text: qsTr("I agree to share these logs solely for product troubleshooting.")
+
+                    onToggled: root.controller.sharingConsent = checked
+                }
+            }
+        }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.px(8)
 
             Button {
-                enabled: root.controller.validCustomerEmail && root.controller.hasArchive && !root.controller.emailBusy
+                enabled: root.controller.validCustomerEmail && root.controller.hasArchive && root.controller.sharingConsent && !root.controller.emailBusy && !root.controller.busy
                 highlighted: true
+                objectName: "createEmailDraft"
                 text: root.controller.emailBusy ? qsTr("Opening draft…") : qsTr("Create Email Draft")
 
                 onClicked: root.controller.createEmailDraft()
