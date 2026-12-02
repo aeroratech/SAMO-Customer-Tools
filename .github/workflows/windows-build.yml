@@ -108,11 +108,13 @@ jobs:
                   $env:QML_IMPORT_PATH = Join-Path $stage 'qml'
                   $env:QT_QPA_PLATFORM = 'windows'
                   $env:QT_QUICK_BACKEND = 'software'
+                  & "$stage/tools/adb/adb.exe" version
+                  if ($LASTEXITCODE -ne 0) { throw 'Bundled ADB cannot run without SDK dependencies on PATH' }
                   $diagnostics = Join-Path $env:GITHUB_WORKSPACE 'build/windows-release'
                   $stdout = Join-Path $diagnostics 'deployed-smoke-stdout.log'
                   $stderr = Join-Path $diagnostics 'deployed-smoke-stderr.log'
                   $applicationLog = Join-Path $env:LOCALAPPDATA 'AeroraTech/SAMO Customer Tools/application.log'
-                  $process = Start-Process -FilePath "$stage/samo-customer-tools.exe" `
+                  $process = Start-Process -FilePath "$stage/SAMOCustomerTools.exe" `
                       -ArgumentList '--demo', '--smoke-workflow', '--smoke-test' `
                       -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
                   try {
@@ -132,6 +134,7 @@ jobs:
                   }
 
             - name: Build Windows installer
+              id: installer
               env:
                   APPLICATION_VERSION: ${{ steps.configure.outputs.version }}
               run: |
@@ -152,6 +155,52 @@ jobs:
                   $checksum = Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256
                   "$($checksum.Hash.ToLowerInvariant()) *$($installer.Name)" |
                       Set-Content -LiteralPath "$($installer.FullName).sha256" -Encoding ascii
+                  "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
+
+            - name: Smoke-test installed ADB and desktop shortcut
+              timeout-minutes: 3
+              env:
+                  INSTALLER_PATH: ${{ steps.installer.outputs.path }}
+              run: |
+                  $installRoot = Join-Path $env:RUNNER_TEMP 'samo-installer-smoke'
+                  $setupLog = Join-Path $env:GITHUB_WORKSPACE 'build/windows-release/installer-setup.log'
+                  $cmakePath = (Get-Command cmake).Source
+                  $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-',
+                      "/DIR=`"$installRoot`"", "/LOG=`"$setupLog`"")
+                  try {
+                      $setup = Start-Process -FilePath $env:INSTALLER_PATH -ArgumentList $arguments -PassThru
+                      if (!$setup.WaitForExit(60000)) {
+                          $setup.Kill()
+                          $setup.WaitForExit()
+                          throw 'Installer smoke test timed out'
+                      }
+                      if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+                      $appPath = Join-Path $installRoot 'SAMOCustomerTools.exe'
+                      if (!(Test-Path -LiteralPath $appPath)) { throw 'Installed application is missing' }
+                      $env:PATH = "$env:SystemRoot/System32;$env:SystemRoot"
+                      & $cmakePath "-DADB_DIR=$installRoot/tools/adb" `
+                          "-DMANIFEST_FILE=$installRoot/third_party/adb/manifest.json" `
+                          -P "$env:GITHUB_WORKSPACE/cmake/VerifyAdbBundle.cmake"
+                      if ($LASTEXITCODE -ne 0) { throw 'Installed ADB hashes do not match' }
+                      & "$installRoot/tools/adb/adb.exe" version
+                      if ($LASTEXITCODE -ne 0) { throw 'Installed ADB could not start independently' }
+                      $desktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
+                      $shortcutPath = Join-Path $desktop 'SAMO Customer Tools (Demo).lnk'
+                      if (!(Test-Path -LiteralPath $shortcutPath)) { throw 'Desktop shortcut was not installed' }
+                      $shell = New-Object -ComObject WScript.Shell
+                      $shortcut = $shell.CreateShortcut($shortcutPath)
+                      if ($shortcut.TargetPath -ne $appPath -or $shortcut.Arguments -ne '--demo') {
+                          throw 'Desktop shortcut target or demo arguments are incorrect'
+                      }
+                  } finally {
+                      if (Test-Path -LiteralPath $setupLog) { Get-Content -LiteralPath $setupLog -Tail 40 }
+                      $uninstaller = Join-Path $installRoot 'unins000.exe'
+                      if (Test-Path -LiteralPath $uninstaller) {
+                          $cleanup = Start-Process -FilePath $uninstaller `
+                              -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+                          if ($cleanup.ExitCode -ne 0) { throw "Smoke uninstall exited with $($cleanup.ExitCode)" }
+                      }
+                  }
 
             - name: Upload Windows installer
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -191,6 +240,7 @@ jobs:
                       build/windows-release/samo-core-results.txt
                       build/windows-release/application.log
                       build/windows-release/deployed-smoke-*.log
+                      build/windows-release/installer-*.log
                       build/windows-release/CMakeFiles/CMakeConfigureLog.yaml
                   if-no-files-found: ignore
                   retention-days: 14

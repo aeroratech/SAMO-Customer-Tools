@@ -57,7 +57,7 @@ $env:VCPKG_ROOT = "C:/dev/vcpkg"
 cmake --preset windows-msvc-release
 cmake --build --preset windows-msvc-release
 ctest --preset windows-msvc-release
-./build/windows-release/samo-customer-tools.exe --demo
+./build/windows-release/SAMOCustomerTools.exe --demo
 ```
 
 Replace paths and versions with your installed SDK. Record and lock the verified
@@ -88,11 +88,13 @@ desktop shortcuts. Development shortcuts launch the demo workflow.
 The installed product name, default directory and Start menu group are always
 `SAMO Customer Tools`. Installer filenames use
 `SAMO_Customer_Tools_v<version>.exe`, without a build-flavor suffix.
-The installer is an unsigned development build.
+The installer is an unsigned development build. CI also installs it into a temporary
+Windows directory, verifies the installed ADB hashes, runs `adb version` with a
+minimal PATH, checks the desktop shortcut, and uninstalls the test copy.
 
 For the portable runtime directory, download
 `Samo-Customer-Tools-v<version>-Portable` from the completed run's
-artifacts, extract it, and launch `samo-customer-tools.exe --demo`. Build and test
+artifacts, extract it, and launch `SAMOCustomerTools.exe --demo`. Build and test
 diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.
 
@@ -182,13 +184,14 @@ Local collection and export remain available without sharing consent.
 
 ## Production inputs
 
-ADB binaries, signed drivers and an official support address are intentionally
+Windows ADB 35.0.2 binaries are bundled in `tools/adb/`, with hashes and notices
+in `third_party/adb/`. Signed drivers and an official support address are intentionally
 absent. Default JSON values are provisional and production behavior is disabled.
 
 1. Confirm production VID/PID, the ADB interface number and USB/ADB serial mapping.
    Update `config/devices.json` and set `productionConfirmed` to `true`. The tool
    still verifies device product and brand after matching USB identifiers.
-2. Supply the approved ADB files and complete signed driver package. See
+2. Review the bundled ADB files and supply the complete signed driver package. See
    `tools/adb/README.md` and `drivers/windows/README.md`. Record INF/CAT SHA-256
    values and approve the driver configuration.
 3. Have the firmware owner confirm diagnostic paths, permissions, privacy and

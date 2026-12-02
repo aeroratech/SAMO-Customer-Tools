@@ -389,7 +389,46 @@ cmake --build --preset windows-msvc-release
 ctest --preset windows-msvc-release
 ```
 
-Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v<generated-version>_Windows_x64.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
+Use windeployqt with QML module scanning, include Qt Quick plugins, libusb/libzip runtime dependencies, required MSVC runtime, ADB executable and DLLs, signed driver package and configuration. Use Inno Setup to create `SAMO_Customer_Tools_v<generated-version>.exe`. Include license notices and obtain required redistribution permissions, particularly for Qt, ADB and drivers. Sign the executable and installer for production. Normal application operation is non-elevated; only installation tasks requiring elevation should request it. Test the installer on clean Windows VMs with no Qt, Python, ADB or SDK installed. Do not download prerequisites during use. If artifacts are unavailable, build a clearly marked development/demo package only; never label it production-ready.
+
+### 8.1 Installed directory layout and current ADB scope
+
+Install under `Program Files/SAMO Customer Tools/` by default. The required
+application-owned layout is:
+
+```text
+SAMO Customer Tools/
+├── SAMOCustomerTools.exe
+├── tools/
+│   └── adb/
+│       ├── adb.exe
+│       ├── AdbWinApi.dll
+│       └── AdbWinUsbApi.dll
+├── drivers/
+│   ├── samo_adb.inf
+│   └── samo_adb.cat
+```
+
+The current dependency-delivery scope is ADB only. Bundle the three Windows ADB
+files from the same user-supplied Android SDK Platform-Tools 35.0.2 package;
+exclude fastboot and all unrelated Platform-Tools utilities. Retain the original
+package notices, version metadata and SHA-256 hashes under `third_party/adb/`.
+Copy the ADB files into the project, build output and installed application tree.
+The installer must deploy them locally; customers must not install ADB separately
+or change the system PATH. Always resolve the bundled executable relative to
+`SAMOCustomerTools.exe`, independent of the current working directory.
+
+The driver INF/CAT entries show the reserved future locations. No driver binaries
+are supplied in this ADB-only increment, and driver approval remains disabled.
+Do not create placeholder INF/CAT files or install an unapproved driver. When the
+signed package is supplied, use these root-level drivers paths in configuration.
+
+This tree highlights application-specific files, not every deployed runtime file.
+Qt/MSVC and existing native library dependencies, QML modules, configuration and
+license notices must still be installed. Packaging must verify the three ADB
+hashes and run the staged `adb.exe version` on Windows without relying on a
+separately installed Android SDK. This is a binary dependency check and does not
+establish a device connection or imply successful hardware qualification.
 
 ## 9. Implementation sequence for Codex
 

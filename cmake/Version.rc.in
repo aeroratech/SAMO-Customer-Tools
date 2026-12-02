@@ -14,11 +14,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "AeroraTech\0"
-            VALUE "FileDescription", "Samo Customer Tools\0"
+            VALUE "FileDescription", "SAMO Customer Tools\0"
             VALUE "FileVersion", "@PROJECT_VERSION@\0"
-            VALUE "ProductName", "Samo Customer Tools\0"
+            VALUE "ProductName", "SAMO Customer Tools\0"
             VALUE "ProductVersion", "@PROJECT_VERSION@\0"
-            VALUE "OriginalFilename", "samo-customer-tools.exe\0"
+            VALUE "OriginalFilename", "SAMOCustomerTools.exe\0"
         END
     END
     BLOCK "VarFileInfo"

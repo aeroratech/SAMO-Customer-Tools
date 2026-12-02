@@ -1,0 +1,2 @@
+# Preserve the original third-party notice without reformatting.
+/third_party/adb/NOTICE.txt -whitespace

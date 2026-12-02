@@ -256,3 +256,25 @@ on Windows, preventing normal GUI layout while the test runs. The wrapper now
 sets PATH in its own environment and launches the GUI through cmd /c call, as
 [Qt 6.8.3's test helper](https://github.com/qt/qtbase/blob/6.8.3/cmake/QtPublicTestHelpers.cmake)
 does. The application and all layout assertions remain unchanged.
+
+## 2026-12-02: Bundled ADB and installed application layout
+
+The project now includes the owner-supplied Windows Platform-Tools 35.0.2 ADB
+executable and both companion DLLs. Original NOTICE.txt/source.properties and a
+file-size/SHA-256 manifest are retained under third_party/adb. PE import inspection
+confirmed the three supplied files use Windows system DLLs and each other; the
+other Platform-Tools programs are excluded. The supplied binaries are PE32/x86
+helpers; the application remains Windows x64.
+
+Windows output is named SAMOCustomerTools.exe. Driver package source files remain
+under drivers/windows, but their installed location is drivers/ and configuration
+uses drivers/samo_adb.inf and drivers/samo_adb.cat. Genuine driver artifacts remain
+unavailable and unapproved. The PRD records the installed tree and ADB-only scope.
+
+Local checks verify byte-for-byte equality with the download, all manifest hashes,
+missing/corrupt DLL rejection and workflow syntax. CTest checks the source ADB
+bundle and the isolated installed copy. Windows CI stages the bundle, verifies
+hashes and runs adb version with the SDK removed from PATH, then actually installs
+the generated Inno Setup package into a temporary directory, checks installed ADB
+hashes/version and desktop shortcut target, and uninstalls the test copy. These
+checks do not claim USB communication, driver installation or production approval.

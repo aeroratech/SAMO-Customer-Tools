@@ -61,20 +61,22 @@ qt_add_qml_module(samo-customer-tools URI SAMO VERSION 1.0 RESOURCE_PREFIX /
 add_custom_target(samo-runtime ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/config" "$<TARGET_FILE_DIR:samo-customer-tools>/config"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/tools/adb" "$<TARGET_FILE_DIR:samo-customer-tools>/tools/adb"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/drivers/windows" "$<TARGET_FILE_DIR:samo-customer-tools>/drivers/windows"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/drivers/windows" "$<TARGET_FILE_DIR:samo-customer-tools>/drivers"
     VERBATIM)
 add_dependencies(samo-customer-tools samo-runtime)
 if(WIN32)
     enable_language(RC)
     configure_file(cmake/Version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/samo-version.rc" @ONLY)
     target_sources(samo-customer-tools PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/samo-version.rc")
-    set_target_properties(samo-customer-tools PROPERTIES WIN32_EXECUTABLE TRUE)
+    set_target_properties(samo-customer-tools PROPERTIES WIN32_EXECUTABLE TRUE OUTPUT_NAME SAMOCustomerTools)
 endif()
 install(TARGETS samo-customer-tools RUNTIME DESTINATION .)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${CMAKE_CURRENT_BINARY_DIR}/version.iss" DESTINATION .)
 install(DIRECTORY config DESTINATION .)
-install(DIRECTORY tools/adb DESTINATION tools)
-install(DIRECTORY drivers/windows DESTINATION drivers)
+install(FILES tools/adb/adb.exe tools/adb/AdbWinApi.dll tools/adb/AdbWinUsbApi.dll
+    DESTINATION tools/adb)
+install(DIRECTORY third_party/adb DESTINATION third_party)
+install(DIRECTORY drivers/windows/ DESTINATION drivers)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(samo-fake-adb tests/fake_adb.cc)
@@ -83,6 +85,11 @@ if(BUILD_TESTING)
     add_dependencies(samo-tests samo-fake-adb)
     target_link_libraries(samo-tests PRIVATE samo_core Qt6::Test ${SAMO_ZIP})
     target_compile_definitions(samo-tests PRIVATE SAMO_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME samo-adb-bundle COMMAND "${CMAKE_COMMAND}"
+        "-DADB_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tools/adb"
+        "-DMANIFEST_FILE=${CMAKE_CURRENT_SOURCE_DIR}/third_party/adb/manifest.json"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/VerifyAdbBundle.cmake")
+    set_tests_properties(samo-adb-bundle PROPERTIES TIMEOUT 10)
     add_test(NAME samo-git-version COMMAND "${CMAKE_COMMAND}"
         "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/git-version-test"
         "-DVERSION_MODULE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/GitVersion.cmake"
@@ -95,6 +102,7 @@ if(BUILD_TESTING)
         "-DBUILD_CONFIG=$<CONFIG>"
         "-DRUNTIME_DIR=$<TARGET_FILE_DIR:samo-customer-tools>"
         "-DAPP_FILENAME=$<TARGET_FILE_NAME:samo-customer-tools>"
+        "-DVERIFY_ADB_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/cmake/VerifyAdbBundle.cmake"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/TestInstalledWorkflow.cmake")
     add_test(NAME samo-qml-startup COMMAND samo-customer-tools --smoke-test)
     add_test(NAME samo-qml-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test)

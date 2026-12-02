@@ -21,15 +21,15 @@ PrivilegesRequired=admin
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\samo-customer-tools.exe
+UninstallDisplayIcon={app}\SAMOCustomerTools.exe
 [Files]
 Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 #ifdef Production
-Name: "{group}\SAMO Customer Tools"; Filename: "{app}\samo-customer-tools.exe"
-Name: "{autodesktop}\SAMO Customer Tools"; Filename: "{app}\samo-customer-tools.exe"; WorkingDir: "{app}"
+Name: "{group}\SAMO Customer Tools"; Filename: "{app}\SAMOCustomerTools.exe"
+Name: "{autodesktop}\SAMO Customer Tools"; Filename: "{app}\SAMOCustomerTools.exe"; WorkingDir: "{app}"
 #else
-Name: "{group}\SAMO Customer Tools (Demo)"; Filename: "{app}\samo-customer-tools.exe"; Parameters: "--demo"
-Name: "{autodesktop}\SAMO Customer Tools (Demo)"; Filename: "{app}\samo-customer-tools.exe"; Parameters: "--demo"; WorkingDir: "{app}"
+Name: "{group}\SAMO Customer Tools (Demo)"; Filename: "{app}\SAMOCustomerTools.exe"; Parameters: "--demo"
+Name: "{autodesktop}\SAMO Customer Tools (Demo)"; Filename: "{app}\SAMOCustomerTools.exe"; Parameters: "--demo"; WorkingDir: "{app}"
 #endif
 ; No driver installation at setup, no uninstall driver deletion, no removal of Documents logs.

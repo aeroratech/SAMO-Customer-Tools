@@ -1,5 +1,5 @@
 {
   "productionConfirmed": false,
   "devices": [{"product":"SAMO","brand":"ACSL","platform":"QRB5165","vid":"0x05C6","pid":"0x901D","adbInterfaceNumber":null,"versionFile":"/etc/aerora-version"}],
-  "driver": {"approved":false,"inf":"drivers/windows/samo_adb.inf","sha256":"","catalog":"drivers/windows/samo_adb.cat","catalogSha256":""}
+  "driver": {"approved":false,"inf":"drivers/samo_adb.inf","sha256":"","catalog":"drivers/samo_adb.cat","catalogSha256":""}
 }

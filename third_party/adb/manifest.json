@@ -1,0 +1,24 @@
+{
+  "component": "Android SDK Platform-Tools (ADB only)",
+  "platformToolsVersion": "35.0.2",
+  "source": "User-supplied platform-tools-latest-windows/platform-tools download",
+  "notice": "NOTICE.txt",
+  "files": [
+    {
+      "name": "adb.exe",
+      "sha256": "0e606318957baac81b997ccd8ee4bcdff79964a9921da07c716aea3e8d856af7",
+      "bytes": 5969000
+    },
+    {
+      "name": "AdbWinApi.dll",
+      "sha256": "db92f418f6c384faeebccadbc592fb339af3d51ecfec3ec04bd3572080247bae",
+      "bytes": 108136
+    },
+    {
+      "name": "AdbWinUsbApi.dll",
+      "sha256": "3ba13420d47c60d958e0d5b333440f9895704879bb7c983b55f195717f621a3e",
+      "bytes": 73320
+    }
+  ],
+  "binaryArchitecture": "x86 (PE32); runs on Windows x64 through WOW64"
+}

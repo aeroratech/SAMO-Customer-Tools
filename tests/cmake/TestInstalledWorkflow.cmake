@@ -1,5 +1,5 @@
 # Exercise installed resources without the build tree's on-disk QML module.
-foreach(required IN ITEMS BUILD_DIR RUNTIME_DIR APP_FILENAME)
+foreach(required IN ITEMS BUILD_DIR RUNTIME_DIR APP_FILENAME VERIFY_ADB_SCRIPT)
     if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
         message(FATAL_ERROR "Missing installed-workflow argument: ${required}")
     endif()
@@ -13,6 +13,15 @@ execute_process(
     ERROR_VARIABLE installError)
 if(NOT installResult EQUAL 0)
     message(FATAL_ERROR "Smoke installation failed: ${installOutput}\n${installError}")
+endif()
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" "-DADB_DIR=${stage}/tools/adb"
+        "-DMANIFEST_FILE=${stage}/third_party/adb/manifest.json" -P "${VERIFY_ADB_SCRIPT}"
+    RESULT_VARIABLE adbResult
+    OUTPUT_VARIABLE adbOutput
+    ERROR_VARIABLE adbError)
+if(NOT adbResult EQUAL 0)
+    message(FATAL_ERROR "Installed ADB bundle validation failed: ${adbOutput}\n${adbError}")
 endif()
 # Native DLLs may come from the build tree; QML resolution must use the installed executable's resources.
 if(WIN32)

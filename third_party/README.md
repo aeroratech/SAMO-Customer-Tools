@@ -11,3 +11,7 @@ applicable license terms with the project owner before distributing.
 
 Host verification used Ubuntu Qt 6.2.4 / GCC 11.3 / libzip 1.7.3 /
 libusb 1.0.25 headers with the host 1.0.29 runtime / zlib 1.2.11. These are test dependencies, not a Windows release lock.
+
+The user-supplied Windows ADB 35.0.2 subset is now recorded in adb/manifest.json,
+with original package metadata and notices in adb/. This component record does
+not replace the full release dependency review.

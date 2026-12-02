@@ -10,11 +10,13 @@ $Stage = "$SourceDir/dist/stage"
 if (Test-Path $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 cmake --install $BuildDir --prefix $Stage
 if ($LASTEXITCODE -ne 0) { throw "CMake install failed" }
-& "$QtRoot/bin/windeployqt.exe" --release --compiler-runtime --qmldir "$SourceDir/qml" "$Stage/samo-customer-tools.exe"
+& "$QtRoot/bin/windeployqt.exe" --release --compiler-runtime --qmldir "$SourceDir/qml" "$Stage/SAMOCustomerTools.exe"
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
 # vcpkg app-local deployment normally copies these alongside the build executable.
 Get-ChildItem "$BuildDir/*.dll" | Copy-Item -Destination $Stage
-Copy-Item "$SourceDir/third_party" "$Stage/third_party" -Recurse
+Copy-Item "$SourceDir/third_party/*" "$Stage/third_party" -Recurse -Force
+cmake "-DADB_DIR=$Stage/tools/adb" "-DMANIFEST_FILE=$Stage/third_party/adb/manifest.json" -P "$SourceDir/cmake/VerifyAdbBundle.cmake"
+if ($LASTEXITCODE -ne 0) { throw "Bundled ADB dependencies failed integrity validation" }
 if ($Production) {
     $devices = Get-Content "$Stage/config/devices.json" -Raw | ConvertFrom-Json
     $logs = Get-Content "$Stage/config/logs.json" -Raw | ConvertFrom-Json
@@ -27,9 +29,9 @@ if ($Production) {
         if ((Get-FileHash "$Stage/$($pair[0])" -Algorithm SHA256).Hash -ne $pair[1]) { throw "Driver hash mismatch" }
     }
     if ((Get-AuthenticodeSignature "$Stage/$($devices.driver.catalog)").Status -ne "Valid") { throw "Driver catalog signature invalid" }
-    if ((Get-AuthenticodeSignature "$Stage/samo-customer-tools.exe").Status -ne "Valid") { throw "Sign the application through release infrastructure before production deployment" }
+    if ((Get-AuthenticodeSignature "$Stage/SAMOCustomerTools.exe").Status -ne "Valid") { throw "Sign the application through release infrastructure before production deployment" }
     Set-Content "$Stage/RELEASE-APPROVED.txt" "Production staging checks passed; see Windows qualification report."
 } else {
-    Set-Content "$Stage/DEVELOPMENT-ONLY.txt" "Development package. Launch samo-customer-tools.exe --demo. Not production qualified."
+    Set-Content "$Stage/DEVELOPMENT-ONLY.txt" "Development package. Launch SAMOCustomerTools.exe --demo. Not production qualified."
 }
 Write-Host "Staged files: $Stage"
