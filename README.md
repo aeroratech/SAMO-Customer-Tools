@@ -81,16 +81,16 @@ suites, stages runtime dependencies with `installer/deploy.ps1`, and smoke-tests
 the staged demo with development dependency directories removed from PATH. It then
 compiles `installer/setup.iss` with the runner's Inno Setup compiler and generates
 a SHA-256 checksum. Download
-`Samo-Customer-Tools-v<version>-Windows-x64-Installer` for the `.exe`
+`Samo-Customer-Tools-v<version>-Installer` for the `.exe`
 installer and its `.sha256` file. The installer uses the same Git-derived version
 as the application, installs into Program Files, and creates a demo shortcut.
 The installed product name, default directory and Start menu group are always
 `SAMO Customer Tools`. Installer filenames use
-`SAMO_Customer_Tools_v<version>_Windows_x64.exe`, without a build-flavor suffix.
+`SAMO_Customer_Tools_v<version>.exe`, without a build-flavor suffix.
 The installer is an unsigned development build.
 
 For the portable runtime directory, download
-`Samo-Customer-Tools-v<version>-Windows-x64-Portable` from the completed run's
+`Samo-Customer-Tools-v<version>-Portable` from the completed run's
 artifacts, extract it, and launch `samo-customer-tools.exe --demo`. Build and test
 diagnostics, including per-test progress and the application log, are uploaded even when a later step fails. Artifacts are retained
 for 14 days. No signing secrets or production hardware artifacts are required.
