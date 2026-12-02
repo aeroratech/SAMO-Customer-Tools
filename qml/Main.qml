@@ -292,13 +292,6 @@ ApplicationWindow {
                         id: statusHover
                     }
                 }
-                AppCheckBox {
-                    checked: window.reducedMotion
-                    font.pixelSize: Theme.px(11)
-                    text: qsTr("Reduce motion")
-
-                    onToggled: window.reducedMotion = checked
-                }
             }
         }
     }

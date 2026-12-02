@@ -131,9 +131,10 @@ when reached by keyboard; sharing remains disabled until the customer agrees.
 
 The native Windows title bar, system buttons and taskbar behavior are preserved.
 Window sizing uses the screen work area and native frame margins; compact layouts
-keep actions visible at 150% and 200% scale. Reduce motion stops instructional,
-status and progress animations. `--reduce-motion` enables it at startup, and
-`--smoke-compact` exercises the minimum-size layout in development smoke tests.
+keep actions visible at 150% and 200% scale. Default animations are enabled without
+exposing a motion preference in the customer interface. Development smoke tests
+can use `--reduce-motion` to disable animations and `--smoke-compact` to exercise
+the minimum-size layout.
 See [the layout notes](docs/implementation/UI_LAYOUT.md) for reference mapping.
 
 ## Implementation

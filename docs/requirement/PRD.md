@@ -38,9 +38,10 @@ system menu, minimize/maximize/close controls and normal taskbar behavior; do no
 replace them with an overlapping frameless caption. Constrain the outer window
 (including frame margins) to the current screen's available work area and adapt
 minimum size, header/footer spacing and navigation on small/high-DPI displays.
-Keyboard focus must scroll the consent control into view. Reduce motion applies
-to instructional, status and indeterminate-progress animations. Modal messages
-must fit the client area and allow their content to scroll when needed.
+Keyboard focus must scroll the consent control into view. Use the default
+instructional, status and indeterminate-progress animations without exposing a
+motion setting in the customer interface. Modal messages must fit the client area
+and allow their content to scroll when needed.
 
 
 ```mermaid
