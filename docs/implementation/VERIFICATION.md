@@ -354,3 +354,10 @@ The installer removes obsolete CRT DLLs only from its own app directory during
 upgrade. CI seeds an old app-local msvcp140.dll before installation and requires
 its removal, then verifies that the installed process uses System32. This avoids
 a stale local DLL overriding an updated shared runtime.
+
+### Runtime script comment correction
+
+The first prerequisite installer compilation failed at the included code file's
+first line because it used an Inno section-style semicolon comment inside Pascal
+code. The comment now uses Pascal // syntax. PowerShell/YAML validation does not
+validate Pascal; actual ISCC compilation remains the required check.

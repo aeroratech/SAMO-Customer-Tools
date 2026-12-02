@@ -1,4 +1,4 @@
-; The offline Microsoft installer is embedded by setup.iss; never download prerequisites on the customer's machine.
+// The offline Microsoft installer is embedded by setup.iss; never download prerequisites on the customer's machine.
 var
   MsvcRuntimeNeedsRestart: Boolean;
 
