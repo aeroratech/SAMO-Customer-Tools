@@ -92,7 +92,9 @@ The installed product name, default directory and Start menu group are always
 `SAMO_Customer_Tools_v<version>.exe`, without a build-flavor suffix.
 The installer is an unsigned development build. CI also installs it into a temporary
 Windows directory, verifies the installed ADB hashes, runs `adb version` with a
-minimal PATH, checks the desktop shortcut, and uninstalls the test copy.
+minimal PATH, runs the installed application, checks the desktop shortcut, and
+uninstalls the test copy. CI also checks loaded MSVC module paths: portable builds
+must use their own runtime DLLs, while installed builds use the system runtime.
 
 For the portable runtime directory, download
 `SAMO-Customer-Tools-v<version>-Portable` from the completed run's
@@ -224,8 +226,16 @@ ISCC.exe installer/setup.iss
 ISCC.exe /DProduction installer/setup.iss
 ```
 
-The script runs windeployqt with QML scanning and the MSVC runtime, then copies
-vcpkg DLLs from the build directory. Production staging checks configuration,
+The script runs windeployqt with QML scanning, then copies vcpkg DLLs and the
+MSVC x64 CRT from the toolchain's licensed Visual Studio Redist directory. Run
+packaging from an MSVC x64 developer shell with VCToolsRedistDir/VCINSTALLDIR set.
+Portable packages contain app-local CRT DLLs, including msvcp140.dll. The signed
+offline Microsoft vc_redist.x64.exe is also bundled; Setup checks the x64 runtime
+registry version and required system DLLs, silently installs it if missing or
+outdated, and skips compatible/newer installations. Customers do not need a
+separate runtime download or manual installation. The installed application uses
+the shared system runtime; uninstalling this app never removes that shared runtime.
+Packaging fails if required DLLs or the authentic Microsoft prerequisite are absent. Production staging checks configuration,
 required artifacts, driver hashes/signature, application signature and dependency
 records. Clean Windows VM qualification remains necessary. The installer never
 removes customer archives or unrelated drivers. Normal shortcuts start real

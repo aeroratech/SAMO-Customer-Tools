@@ -10,10 +10,13 @@ $Stage = "$SourceDir/dist/stage"
 if (Test-Path $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 cmake --install $BuildDir --prefix $Stage
 if ($LASTEXITCODE -ne 0) { throw "CMake install failed" }
-& "$QtRoot/bin/windeployqt.exe" --release --compiler-runtime --qmldir "$SourceDir/qml" "$Stage/SAMOCustomerTools.exe"
+& "$QtRoot/bin/windeployqt.exe" --release --no-compiler-runtime --qmldir "$SourceDir/qml" "$Stage/SAMOCustomerTools.exe"
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
 # vcpkg app-local deployment normally copies these alongside the build executable.
 Get-ChildItem "$BuildDir/*.dll" | Copy-Item -Destination $Stage
+& "$PSScriptRoot/DeployMsvcRuntime.ps1" -Destination $Stage
+cmake "-DRUNTIME_DIR=$Stage" -P "$SourceDir/cmake/VerifyMsvcRuntime.cmake"
+if ($LASTEXITCODE -ne 0) { throw "MSVC runtime deployment is incomplete" }
 Copy-Item "$SourceDir/third_party/*" "$Stage/third_party" -Recurse -Force
 cmake "-DADB_DIR=$Stage/tools/adb" "-DMANIFEST_FILE=$Stage/third_party/adb/manifest.json" -P "$SourceDir/cmake/VerifyAdbBundle.cmake"
 if ($LASTEXITCODE -ne 0) { throw "Bundled ADB dependencies failed integrity validation" }

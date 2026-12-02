@@ -324,3 +324,33 @@ All eleven development-host CTest entries passed after the connection changes.
 C++ formatting, workflow validation and patch whitespace checks passed. A legacy
 Demo shortcut is seeded by the Windows installer smoke test; installation must
 remove it and create the normal shortcut with an empty argument list.
+
+## 2026-12-02: Missing MSVC runtime regression
+
+Inspection of the published v1.0.15 portable archive found vc_redist.x64.exe but
+no msvcp140.dll. windeployqt --compiler-runtime supplied an installer that setup
+never executed; Visual Studio's system runtime masked this on the CI worker.
+The new deployment verifier reproduced the missing-file failure against that
+archive before packaging changes.
+
+Deployment now copies x64 CRT DLLs only from Visual Studio's Redist directory,
+records hashes, validates PE architecture and embeds a Microsoft-signed offline
+VC Redistributable with version metadata. The portable archive uses the local
+DLLs. Inno Setup excludes them from the installed application and checks x64 runtime keys in both
+registry views and native system DLLs; missing/outdated installations run
+the bundled prerequisite silently and verify the result before application setup.
+Runtime installation errors block setup; reboot-required is propagated; shared
+runtimes are not removed on app uninstall.
+
+CI checks the loaded runtime module paths for both portable and installed GUI
+processes, preventing globally preinstalled DLLs from masking a broken portable
+package. Its installer smoke test covers a system with a pre-existing runtime;
+the absent-runtime and reboot paths still require a clean Windows VM.
+
+References: [Microsoft deployment methods](https://learn.microsoft.com/en-us/cpp/windows/choosing-a-deployment-method),
+[redistributable installation and registry checks](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files).
+
+The installer removes obsolete CRT DLLs only from its own app directory during
+upgrade. CI seeds an old app-local msvcp140.dll before installation and requires
+its removal, then verifies that the installed process uses System32. This avoids
+a stale local DLL overriding an updated shared runtime.

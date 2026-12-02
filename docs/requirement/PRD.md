@@ -410,7 +410,24 @@ application icon. Embed it for Qt windows/taskbar presentation and include a
 multi-size ICO in the Windows executable and installer. Desktop and Start menu
 shortcuts must use the executable's branded icon, with transparency preserved.
 
-### 8.1 Installed directory layout and current ADB scope
+### 8.1 Automatic Microsoft Visual C++ runtime provisioning
+
+Customers must not manually install compiler runtimes. Embed the genuine signed
+Microsoft Visual C++ x64 Redistributable in the offline installer. Before copying
+application files, inspect the x64 VC runtime Installed/version values in both registry views
+and required system DLLs. If missing, damaged or older than the bundled version,
+run the bundled redistributable with /install /quiet /norestart and wait. Skip a
+compatible or newer installation. Handle success, reboot-required and failure
+codes; do not report successful setup if the runtime remains unavailable. Never
+uninstall the system-wide runtime when removing this application.
+
+The portable artifact must include the toolchain's redistributable x64 CRT DLLs
+next to the executable. Do not treat an inert vc_redist.x64.exe file as sufficient
+for portable startup. Record source version, hashes and Microsoft installer
+signature metadata. CI must verify runtime file presence and actual loaded module
+paths, because Visual Studio on build agents can mask missing dependencies.
+
+### 8.2 Installed directory layout and current ADB scope
 
 Install under `Program Files/SAMO Customer Tools/` by default. The required
 application-owned layout is:
