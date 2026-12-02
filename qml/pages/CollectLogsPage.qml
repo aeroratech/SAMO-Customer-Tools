@@ -1,105 +1,148 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../components"
 import SAMO 1.0
+import "../components"
 
 ScrollView {
     id: root
+    readonly property bool _working: ["Collecting", "Archiving", "VerifyingArchive"].indexOf(controller.collectionState) >= 0
     required property var controller
+    property bool reducedMotion: false
 
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
     clip: true
     contentWidth: availableWidth
 
+    function _stageStatus(index) {
+        var state = controller.collectionState;
+        var done = controller.completedTasks;
+        var total = controller.totalTasks;
+        if (index === 0) {
+            return controller.deviceState === "Connected" || controller.hasArchive ? "complete" : "idle";
+        }
+        if (state === "Idle" || state === "Cancelled") {
+            return "idle";
+        }
+        if (index === 1) {
+            if (done >= 2) {
+                return "complete";
+            }
+            return state === "Failed" ? "error" : root._working ? "active" : "idle";
+        }
+        if (index === 2) {
+            if (total > 0 && done >= total) {
+                return state === "CompletedWithWarnings" ? "warning" : "complete";
+            }
+            return done >= 2 ? (state === "Failed" ? "error" : root._working ? "active" : "idle") : "idle";
+        }
+        if (controller.hasArchive) {
+            return "complete";
+        }
+        if (state === "Archiving" || state === "VerifyingArchive") {
+            return "active";
+        }
+        return state === "Failed" && total > 0 && done >= total ? "error" : "idle";
+    }
+
     ColumnLayout {
-        spacing: Theme.px(20)
+        spacing: Theme.px(14)
         width: root.availableWidth
 
         Label {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.px(0)
             font.bold: true
-            font.pixelSize: Theme.px(27)
-            text: qsTr("Collect diagnostic logs")
+            font.pixelSize: Theme.px(26)
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Collect Diagnostic Logs")
         }
         Label {
             Layout.fillWidth: true
             color: Theme.secondaryText
-            text: qsTr("Collect approved, read-only diagnostics from this camera. Keep the USB cable connected until collection finishes.")
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Collect system and camera logs for technical support.")
             wrapMode: Text.WordWrap
         }
-        Rectangle {
+        SurfaceCard {
+            Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            color: Theme.infoBackground
-            implicitHeight: Theme.px(76)
-            radius: Theme.px(10)
+            Layout.maximumWidth: Theme.px(750)
+            Layout.topMargin: Theme.px(4)
+            padding: Theme.px(20)
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.px(16)
+            Repeater {
+                model: [qsTr("SAMO connection verified"), qsTr("Camera and device version logs"), qsTr("System diagnostics"), qsTr("Create and verify ZIP archive")]
 
-                Label {
-                    font.bold: true
-                    text: qsTr("SAMO  ·  %1").arg(root.controller.serial)
-                    textFormat: Text.PlainText
-                }
-                Label {
-                    color: Theme.secondaryText
-                    text: qsTr("Firmware %1  ·  %2").arg(root.controller.firmware).arg(root.controller.buildName)
-                    textFormat: Text.PlainText
+                delegate: RowLayout {
+                    required property int index
+                    required property string modelData
+
+                    Layout.fillWidth: true
+                    height: Math.max(implicitHeight, Theme.px(32))
+                    spacing: Theme.px(16)
+                    width: parent.width
+
+                    StatusIcon {
+                        reducedMotion: root.reducedMotion
+                        status: root._stageStatus(index)
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        color: root._stageStatus(index) === "idle" ? Theme.secondaryText : Theme.text
+                        font.pixelSize: Theme.px(15)
+                        text: index === 2 && root.controller.collectionState === "CompletedWithWarnings" ? qsTr("Some optional diagnostics were unavailable") : modelData
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
-        }
-        Label {
-            Layout.fillWidth: true
-            color: Theme.secondaryText
-            text: qsTr("Diagnostics include the complete /data/camera folder, device version and approved system status. All files and subfolders in the camera log directory will be included.")
-            wrapMode: Text.WordWrap
         }
         ProgressView {
+            Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
+            Layout.maximumWidth: Theme.px(750)
             completed: root.controller.completedTasks
-            operation: root.controller.operation || qsTr("Ready to collect. No files have been copied yet.")
+            objectName: "collectionProgress"
+            operation: root.controller.operation || qsTr("Ready to collect. Keep the camera connected until the archive is verified.")
+            reducedMotion: root.reducedMotion
             total: root.controller.totalTasks
-            working: root.controller.busy
+            working: root._working
         }
         Label {
-            color: Theme.accent
-            font.bold: true
-            text: root.controller.collectionState
-        }
-        RowLayout {
-            Button {
-                enabled: !root.controller.busy && root.controller.deviceState === "Connected"
-                highlighted: true
-                text: root.controller.collectionState === "Failed" || root.controller.collectionState === "Cancelled" ? qsTr("Retry") : qsTr("Collect Logs")
-
-                onClicked: root.controller.collectLogs()
-            }
-            Button {
-                text: qsTr("Cancel")
-                visible: root.controller.busy
-
-                onClicked: root.controller.cancel()
-            }
-            Button {
-                text: qsTr("Open Log Folder")
-                visible: root.controller.hasArchive
-
-                onClicked: root.controller.openLogFolder()
-            }
-            Button {
-                text: qsTr("Save As")
-                visible: root.controller.hasArchive
-
-                onClicked: root.controller.saveAs()
-            }
-        }
-        Label {
+            Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            color: Theme.pathText
-            text: root.controller.archiveName + "  (" + root.controller.archiveSize + ")\n" + root.controller.archivePath
-            textFormat: Text.PlainText
+            Layout.maximumWidth: Theme.px(750)
+            color: Theme.secondaryText
+            font.pixelSize: Theme.px(12)
+            text: qsTr("The complete camera log folder and approved system diagnostics will be included. Device settings are not changed.")
+            wrapMode: Text.WordWrap
+        }
+        SurfaceCard {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            Layout.maximumWidth: Theme.px(750)
+            outlined: false
+            padding: Theme.px(14)
+            surfaceColor: Theme.infoBackground
             visible: root.controller.hasArchive
-            wrapMode: Text.WrapAnywhere
+
+            Label {
+                Layout.fillWidth: true
+                font.weight: Font.DemiBold
+                text: root.controller.archiveName + "  ·  " + root.controller.archiveSize
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WrapAnywhere
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.secondaryText
+                font.pixelSize: Theme.px(12)
+                text: root.controller.archivePath
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WrapAnywhere
+            }
         }
     }
 }

@@ -31,6 +31,7 @@ endif()
 find_path(LIBUSB_INCLUDE_DIR libusb.h PATH_SUFFIXES libusb-1.0 REQUIRED)
 find_library(LIBUSB_LIBRARY NAMES usb-1.0 libusb-1.0 REQUIRED)
 add_library(samo_core STATIC
+    src/ui/WindowGeometry.h src/ui/WindowGeometry.cc
     src/core/DeviceInfo.h src/core/ConfigManager.h src/core/ConfigManager.cc
     src/adb/AdbManager.h src/adb/AdbManager.cc
     src/usb/UsbManager.h src/usb/UsbManager.cc
@@ -53,7 +54,10 @@ qt_add_qml_module(samo-customer-tools URI SAMO VERSION 1.0 RESOURCE_PREFIX /
     QML_FILES qml/Theme.qml qml/Main.qml qml/pages/ConnectPage.qml qml/pages/CollectLogsPage.qml
     qml/pages/SupportPage.qml qml/components/StepIndicator.qml
     qml/components/UsbConnectionAnimation.qml qml/components/ProgressView.qml
-    qml/components/ErrorDialog.qml)
+    qml/components/ErrorDialog.qml qml/components/AppButton.qml
+    qml/components/AppTextField.qml qml/components/AppCheckBox.qml
+    qml/components/SurfaceCard.qml qml/components/StatusIcon.qml
+    RESOURCES qml/assets/connection-illustration.png)
 add_custom_target(samo-runtime ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/config" "$<TARGET_FILE_DIR:samo-customer-tools>/config"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/tools/adb" "$<TARGET_FILE_DIR:samo-customer-tools>/tools/adb"
@@ -89,11 +93,19 @@ if(BUILD_TESTING)
     add_test(NAME samo-qml-startup COMMAND samo-customer-tools --smoke-test)
     add_test(NAME samo-qml-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test)
     add_test(NAME samo-qml-slow-workflow COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-start-delay-ms 2500)
+    add_test(NAME samo-qml-compact COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact)
+    add_test(NAME samo-qml-scaled-compact COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact)
+    add_test(NAME samo-qml-scaled-compact-200 COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact)
+    add_test(NAME samo-qml-reduced-motion COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --reduce-motion)
     set(SAMO_TEST_PLATFORM offscreen)
     if(WIN32)
         set(SAMO_TEST_PLATFORM windows)
     endif()
-    set_tests_properties(samo-core samo-qml-startup samo-qml-workflow samo-qml-slow-workflow PROPERTIES
+    set_tests_properties(samo-core samo-qml-startup samo-qml-workflow samo-qml-slow-workflow samo-qml-compact samo-qml-scaled-compact samo-qml-scaled-compact-200 samo-qml-reduced-motion PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software" TIMEOUT 30)
-    set_tests_properties(samo-qml-startup samo-qml-workflow samo-qml-slow-workflow PROPERTIES FAIL_REGULAR_EXPRESSION "Binding loop;TypeError;ReferenceError;QQmlApplicationEngine failed;is not installed")
+    set_tests_properties(samo-qml-scaled-compact PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=1.5")
+    set_tests_properties(samo-qml-scaled-compact-200 PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=2")
+    set_tests_properties(samo-qml-startup samo-qml-workflow samo-qml-slow-workflow samo-qml-compact samo-qml-scaled-compact samo-qml-scaled-compact-200 samo-qml-reduced-motion PROPERTIES FAIL_REGULAR_EXPRESSION "Binding loop;TypeError;ReferenceError;QQmlApplicationEngine failed;is not installed")
 endif()

@@ -10,13 +10,87 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtQml/QQmlApplicationEngine>
+#include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtQuickControls2/QQuickStyle>
 #include <QtWidgets/QApplication>
 
 #include "core/ApplicationController.h"
+#include "ui/WindowGeometry.h"
 
 Q_LOGGING_CATEGORY(SmokeTestLog, "Tests.SmokeWorkflow")
+
+static bool verifyWindowLayout(QQuickWindow* window, bool connectPage)
+{
+    if (!window || window->flags().testFlag(Qt::FramelessWindowHint)) {
+        return false;
+    }
+    const QRectF client(0, 0, window->width(), window->height());
+    QRectF previous;
+    for (const auto& name :
+         {QStringLiteral("pageArea"), QStringLiteral("navigationBar"), QStringLiteral("applicationStatusBar")}) {
+        const auto item = window->findChild<QQuickItem*>(name);
+        if (!item) {
+            qCWarning(SmokeTestLog) << "Missing layout item" << name;
+            return false;
+        }
+        const QRectF bounds(item->mapToScene(QPointF()), QSizeF(item->width(), item->height()));
+        if (bounds.isEmpty() || !client.adjusted(-1, -1, 1, 1).contains(bounds) ||
+            (!previous.isNull() && previous.bottom() > bounds.top() + 1)) {
+            qCWarning(SmokeTestLog) << "Layout item outside client or overlapping" << name << bounds << client
+                                    << previous;
+            return false;
+        }
+        previous = bounds;
+    }
+    const auto navigation = window->findChild<QQuickItem*>(QStringLiteral("navigationBar"));
+    for (const auto child : navigation->findChildren<QQuickItem*>()) {
+        if (child->isVisible() && child->property("primary").isValid()) {
+            const QRectF bounds(child->mapToScene(QPointF()), QSizeF(child->width(), child->height()));
+            if (!client.adjusted(-1, -1, 1, 1).contains(bounds)) {
+                qCWarning(SmokeTestLog) << "Navigation action outside client" << child->property("text") << bounds
+                                        << client;
+                return false;
+            }
+        }
+    }
+    if (connectPage) {
+        const auto illustration = window->findChild<QQuickItem*>(QStringLiteral("connectionIllustration"));
+        const auto title = window->findChild<QQuickItem*>(QStringLiteral("connectTitle"));
+        const auto artwork = window->findChild<QQuickItem*>(QStringLiteral("connectionArtwork"));
+        if (!artwork || artwork->property("status").toInt() != 1 ||
+            artwork->property("sourceSize").toSize().isEmpty()) {
+            qCWarning(SmokeTestLog) << "Connection artwork failed to load from application resources";
+            return false;
+        }
+        if (!illustration || !title ||
+            illustration->mapToScene(QPointF(0, illustration->height())).y() > title->mapToScene(QPointF()).y()) {
+            return false;
+        }
+    } else {
+        const auto pageArea = window->findChild<QQuickItem*>(QStringLiteral("pageArea"));
+        const auto progress = window->findChild<QQuickItem*>(QStringLiteral("collectionProgress"));
+        if (window->height() >= 700 && pageArea->property("currentIndex").toInt() == 1 && progress) {
+            const QRectF viewport(pageArea->mapToScene(QPointF()), QSizeF(pageArea->width(), pageArea->height()));
+            const QRectF bounds(progress->mapToScene(QPointF()), QSizeF(progress->width(), progress->height()));
+            if (!viewport.contains(bounds)) {
+                qCWarning(SmokeTestLog) << "Collection progress outside viewport" << bounds << viewport;
+                return false;
+            }
+        }
+        const auto consent = window->findChild<QQuickItem*>(QStringLiteral("sharingConsent"));
+        const auto area = window->findChild<QQuickItem*>(QStringLiteral("pageArea"));
+        if (consent && consent->hasActiveFocus() && area) {
+            const QRectF viewport(area->mapToScene(QPointF()), QSizeF(area->width(), area->height()));
+            const QRectF checkbox(consent->mapToScene(QPointF()), QSizeF(consent->width(), consent->height()));
+            if (!viewport.adjusted(-1, -1, 1, 1).contains(checkbox)) {
+                qCWarning(SmokeTestLog) << "Focused consent outside viewport" << checkbox << viewport;
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 static void localLog(QtMsgType type, const QMessageLogContext&, const QString& message)
 {
@@ -51,10 +125,14 @@ int main(int argc, char** argv)
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption(
+        {QStringLiteral("reduce-motion"), QStringLiteral("Start with instructional and progress animations reduced.")});
+    parser.addOption(
         {QStringLiteral("demo"),
          QStringLiteral("Use clearly marked synthetic devices and diagnostics; no hardware or email access.")});
     parser.addOption(
         {QStringLiteral("smoke-workflow"), QStringLiteral("Exercise all three demo pages during smoke testing.")});
+    parser.addOption(
+        {QStringLiteral("smoke-compact"), QStringLiteral("Use the minimum window size during smoke testing.")});
     parser.addOption(
         {QStringLiteral("smoke-test"), QStringLiteral("Check QML startup or run a bounded demo workflow, then exit.")});
     parser.addOption({QStringLiteral("smoke-start-delay-ms"),
@@ -87,6 +165,14 @@ int main(int argc, char** argv)
     if (engine.rootObjects().isEmpty()) {
         return 1;
     }
+    auto mainWindow = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    if (mainWindow && parser.isSet(QStringLiteral("smoke-compact"))) {
+        mainWindow->resize(720, 560);
+    }
+    if (mainWindow && parser.isSet(QStringLiteral("reduce-motion"))) {
+        mainWindow->setProperty("reducedMotion", true);
+    }
+    WindowGeometry::install(mainWindow);
     controller.start();
     QTimer workflow;
     int workflowStep = 0;
@@ -118,10 +204,22 @@ int main(int argc, char** argv)
         workflow.setInterval(100);
         QObject::connect(&workflow, &QTimer::timeout, &app, [&] {
             if (workflowStep == 0 && controller.canNext()) {
+                if (!verifyWindowLayout(qobject_cast<QQuickWindow*>(engine.rootObjects().first()), true)) {
+                    finishSmoke(6);
+                    return;
+                }
                 controller.next();
                 controller.collectLogs();
                 workflowStep = 1;
             } else if (workflowStep == 1 && controller.busy()) {
+                const auto root = engine.rootObjects().first();
+                if (root->property("reducedMotion").toBool()) {
+                    const auto sweep = root->findChild<QObject*>(QStringLiteral("progressSweep"));
+                    if (!sweep || sweep->property("running").toBool()) {
+                        finishSmoke(6);
+                        return;
+                    }
+                }
                 controller.back();
                 auto dialog =
                     engine.rootObjects().first()->findChild<QObject*>(QStringLiteral("cancelOperationDialog"));
@@ -135,6 +233,10 @@ int main(int argc, char** argv)
                 controller.collectLogs();
                 workflowStep = 3;
             } else if (workflowStep == 3 && controller.hasArchive()) {
+                if (!verifyWindowLayout(qobject_cast<QQuickWindow*>(engine.rootObjects().first()), false)) {
+                    finishSmoke(6);
+                    return;
+                }
                 controller.next();
                 controller.setCustomerEmail(QStringLiteral("demo@example.com"));
                 workflowStep = 4;
@@ -148,6 +250,9 @@ int main(int argc, char** argv)
                     consent->property("checked").toBool() || draft->property("enabled").toBool()) {
                     finishSmoke(5);
                     return;
+                }
+                if (const auto checkbox = qobject_cast<QQuickItem*>(consent)) {
+                    checkbox->forceActiveFocus(Qt::TabFocusReason);
                 }
                 controller.setSharingConsent(true);
                 workflowStep = 5;
@@ -163,6 +268,10 @@ int main(int argc, char** argv)
                 controller.setSharingConsent(false);
                 workflowStep = 6;
             } else if (workflowStep == 6) {
+                if (!verifyWindowLayout(qobject_cast<QQuickWindow*>(engine.rootObjects().first()), false)) {
+                    finishSmoke(6);
+                    return;
+                }
                 const auto root = engine.rootObjects().first();
                 const auto draft = root->findChild<QObject*>(QStringLiteral("createEmailDraft"));
                 if (!draft || draft->property("enabled").toBool()) {

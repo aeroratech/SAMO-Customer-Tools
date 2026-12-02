@@ -27,6 +27,22 @@ The declaration must appear on the final in-app log-sharing page (Support), imme
 
 Use one main window, a persistent three-step indicator, consistent blue/gray styling, a central page area and navigation footer. Suggested initial size 900 × 680 logical pixels; support resizing, high DPI, keyboard navigation and accessible text. Use QML for presentation and C++ for device and file operations. All UI strings should be translation-ready.
 
+**Reference layout fidelity and Windows compatibility:** Match the supplied white surface,
+bold product heading, right-aligned version, divider, chevron-style steps, pale blue
+illustration panel, rounded status panels and blue primary actions. The Connect
+illustration precedes its centered heading and instruction. Collect Logs uses the
+four-stage checklist and a visible task progress area; Support uses the reference
+form/attachment layout plus the required log-use consent section. Keep navigation
+and application status outside scrolling content. Use a native Windows title bar,
+system menu, minimize/maximize/close controls and normal taskbar behavior; do not
+replace them with an overlapping frameless caption. Constrain the outer window
+(including frame margins) to the current screen's available work area and adapt
+minimum size, header/footer spacing and navigation on small/high-DPI displays.
+Keyboard focus must scroll the consent control into view. Reduce motion applies
+to instructional, status and indeterminate-progress animations. Modal messages
+must fit the client area and allow their content to scroll when needed.
+
+
 ```mermaid
 flowchart TD
     A[Connect SAMO] --> B[Detect USB VID and PID]

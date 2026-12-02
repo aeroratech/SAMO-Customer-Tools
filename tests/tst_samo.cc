@@ -13,6 +13,7 @@
 #include "core/ApplicationController.h"
 #include "core/ConfigManager.h"
 #include "email/EmailManager.h"
+#include "ui/WindowGeometry.h"
 
 class SamoTest : public QObject
 {
@@ -65,6 +66,24 @@ private slots:
     void archiveRoundTrip();
     void archiveRejectsSymlinks();
     void demoWorkflow();
+
+    void windowFrameFitsWorkArea()
+    {
+        const QMargins nativeFrame(8, 31, 8, 8);
+        const QSize minimum(720, 560);
+        const QList<QRect> desktops = {QRect(0, 0, 1920, 1040), QRect(48, 0, 1872, 1080), QRect(-1280, 24, 1280, 696),
+                                       QRect(0, 0, 640, 440)};
+        for (const auto& available : desktops) {
+            const auto result =
+                WindowGeometry::constrainFrame(available, QRect(-2000, -100, 2400, 1800), minimum, nativeFrame);
+            QVERIFY(available.contains(result));
+            QVERIFY(result.width() > nativeFrame.left() + nativeFrame.right());
+            QVERIFY(result.height() > nativeFrame.top() + nativeFrame.bottom());
+            QCOMPARE(WindowGeometry::constrainFrame(available, result, minimum, nativeFrame), result);
+        }
+        const QRect normal(180, 120, 900, 700);
+        QCOMPARE(WindowGeometry::constrainFrame(desktops.first(), normal, minimum, nativeFrame), normal);
+    }
 
     void generatedToolVersion()
     {

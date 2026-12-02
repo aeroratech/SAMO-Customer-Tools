@@ -6,7 +6,7 @@ Windows production qualification has not been performed.
 ## Implemented deliverables
 
 - CMake project, Windows MSVC x64 and host-development presets.
-- Qt Quick three-page workflow, centralized Theme, scaled vector USB illustration,
+- Qt Quick three-page workflow, centralized Theme, scaled illustrated USB guidance,
   reduced motion, keyboard controls, error and cancellation confirmations.
 - Separate USB, driver, ADB, collection, ZIP and email services with a QObject controller.
 - Explicit demo mode with synthetic data; production configuration defaults disabled.
@@ -165,3 +165,46 @@ and missing project Git metadata. A runtime test checks the generated format and
 support message; QML smoke checks the displayed header against applicationVersion.
 CMake tracks Git refs so a new commit updates the next incremental build without
 requiring manual cache edits. Source builds require a full Git checkout with tags.
+
+## 2026-12-02: PRD layout and Windows work-area adaptation
+
+The UI follows the supplied reference hierarchy, white/blue/gray styling, chevron
+steps, rounded controls, connection illustration, stage list and support form.
+The USB drawing retains the required upper-housing left-rear connection rather
+than copying the incorrect gimbal cable origin in the style reference. Shared
+buttons, fields, checkboxes, cards and status icons centralize the appearance.
+
+Windows keeps its native caption and system controls. WindowGeometry constrains
+the outer frame to QScreen.availableGeometry(), restores minimum-size limits per
+screen, and reacts to screen/work-area changes and restoration from maximized or
+minimized states. Navigation and the application status bar are outside the page
+scroll area. Short/narrow layouts use compact spacing and actions. Consent focus
+scrolling adapts to very small viewports; all animation respects reduced motion.
+
+Tests cover frame fitting with bottom/side taskbars and negative monitor origins,
+normal and compact layout bounds, 150%/200% scale, consent focus visibility,
+reference illustration/title order, visible navigation and reduced progress motion.
+A separate review identified the missing reduced-motion progress gate; its
+regression reproduced failure before the fix. The 200% layout test also exposed
+and corrected the consent scroll margin in a very short viewport.
+
+All nine CTest tests passed on the development host. C++ formatting and git diff
+whitespace checks passed. A Qt 6.2 nested-layout sizing loop in wrapped cards was
+removed by using content-height columns with explicit page-owned widths.
+
+Connect, Collect Logs and Support screenshots were rendered and inspected in Xvfb.
+Linux rendering and geometry tests do not replace Windows caption, taskbar, Snap,
+monitor-transition or accessibility qualification on actual Windows desktops.
+
+References: [Qt screen work area](https://doc.qt.io/qt-6/qscreen.html#availableGeometry-prop),
+[Qt high-DPI coordinates](https://doc.qt.io/qt-6/highdpi.html).
+
+### Reference fidelity refinement
+
+The connection page now embeds the shaded reference-matched artwork, using a
+900:312 aspect ratio and translated live labels. The image corrects the cable
+origin to the upper housing. QML owns plug/pulse motion and verified connection
+state. The workflow smoke check also verifies that the packaged image loads.
+Collect Logs and Support use their wireframe header, numbered-step treatment and
+36-pixel actions; Support uses the reference heading. See
+[artwork provenance and edit prompt](../reference/CONNECTION_ARTWORK.md).

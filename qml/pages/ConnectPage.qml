@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../components"
 import SAMO 1.0
+import "../components"
 
 ScrollView {
     id: root
+    readonly property bool _connected: controller.deviceState === "Connected"
+    readonly property bool _error: ["Error", "UnsupportedDevice", "AdbUnauthorized", "AdbOffline"].indexOf(controller.deviceState) >= 0
     required property var controller
     property bool reducedMotion: false
 
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
     clip: true
     contentWidth: availableWidth
 
@@ -16,10 +19,20 @@ ScrollView {
         spacing: Theme.px(14)
         width: root.availableWidth
 
+        UsbConnectionAnimation {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.availableWidth * 312 / 900
+            connected: root._connected
+            objectName: "connectionIllustration"
+            reducedMotion: root.reducedMotion
+        }
         Label {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.px(2)
             font.bold: true
-            font.pixelSize: Theme.px(27)
+            font.pixelSize: Theme.px(25)
+            horizontalAlignment: Text.AlignHCenter
+            objectName: "connectTitle"
             text: qsTr("Connect your SAMO")
         }
         Label {
@@ -29,16 +42,10 @@ ScrollView {
             text: qsTr("Please connect your SAMO camera to your computer using a USB data cable.")
             wrapMode: Text.WordWrap
         }
-        UsbConnectionAnimation {
-            Layout.fillWidth: true
-            Layout.preferredHeight: width * 0.35
-            connected: root.controller.deviceState === "Connected"
-            reducedMotion: root.reducedMotion
-        }
         ComboBox {
             Accessible.name: qsTr("Select USB camera")
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Theme.px(500)
+            Layout.preferredWidth: Math.min(Theme.px(500), root.availableWidth)
             currentIndex: root.controller.selectedIndex
             displayText: currentIndex < 0 ? qsTr("Select a SAMO device…") : currentText
             model: root.controller.devices
@@ -47,60 +54,54 @@ ScrollView {
 
             onActivated: root.controller.selectDevice(currentIndex)
         }
-        Rectangle {
+        SurfaceCard {
             Layout.fillWidth: true
-            color: root.controller.deviceState === "Connected" ? Theme.successBackground : Theme.infoBackground
-            implicitHeight: statusColumn.implicitHeight + 24
-            radius: Theme.px(10)
+            Layout.topMargin: Theme.px(6)
+            objectName: "connectionStatus"
+            outlined: false
+            padding: Theme.px(14)
+            surfaceColor: Theme.infoBackground
 
-            ColumnLayout {
-                id: statusColumn
-                anchors.fill: parent
-                anchors.margins: Theme.px(12)
-                spacing: Theme.px(6)
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.px(12)
+                width: parent.width
 
+                StatusIcon {
+                    reducedMotion: root.reducedMotion
+                    status: root._connected ? "complete" : root._error ? "error" : "waiting"
+                }
                 Label {
-                    Accessible.role: Accessible.StaticText
                     Layout.fillWidth: true
-                    color: Theme.statusText
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Theme.px(16)
+                    font.weight: Font.DemiBold
                     text: root.controller.status
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                 }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Product: SAMO   ·   Serial: %1   ·   Firmware: %2").arg(root.controller.serial).arg(root.controller.firmware)
-                    textFormat: Text.PlainText
-                    visible: root.controller.deviceState === "Connected"
-                    wrapMode: Text.WordWrap
-                }
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.secondaryText
+                text: root._connected ? qsTr("Product: SAMO  ·  Serial: %1  ·  Firmware: %2").arg(root.controller.serial).arg(root.controller.firmware) : qsTr("Make sure your SAMO is powered on.")
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WordWrap
             }
         }
-        Label {
-            Layout.alignment: Qt.AlignHCenter
-            color: Theme.secondaryText
-            text: qsTr("Make sure your SAMO is powered on.")
-        }
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.px(8)
+            visible: root._error || root.controller.deviceState === "DriverMissing"
 
-            Button {
-                text: qsTr("Troubleshooting")
-
-                onClicked: root.controller.troubleshoot()
-            }
-            Button {
+            AppButton {
                 enabled: !root.controller.busy
                 text: qsTr("Retry Connection")
-                visible: root.controller.deviceState !== "Connected"
 
                 onClicked: root.controller.retry()
             }
-            Button {
-                highlighted: true
+            AppButton {
+                primary: true
                 text: qsTr("Install Driver")
                 visible: root.controller.deviceState === "DriverMissing"
 
@@ -112,7 +113,9 @@ ScrollView {
         id: driverConsent
         anchors.centerIn: parent
         contentHeight: Theme.px(120)
+        height: Math.min(implicitHeight, parent.height - Theme.px(24))
         modal: true
+        parent: Overlay.overlay
         standardButtons: Dialog.Yes | Dialog.No
         title: qsTr("Install signed SAMO driver?")
         width: Math.min(Theme.px(470), root.width - Theme.px(20))

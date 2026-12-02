@@ -2,174 +2,218 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import SAMO 1.0
+import "../components"
 
 ScrollView {
     id: root
     required property var controller
 
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+    ScrollBar.vertical.policy: ScrollBar.AlwaysOn
     clip: true
     contentWidth: availableWidth
 
+    function _ensureVisible(item) {
+        var flickable = contentItem;
+        if (!flickable || flickable.contentY === undefined) {
+            return;
+        }
+        var top = item.mapToItem(flickable.contentItem, 0, 0).y;
+        var bottom = top + item.height;
+        var margin = Math.min(Theme.px(14), Math.max(0, (flickable.height - item.height) / 2));
+        var maximum = Math.max(0, flickable.contentHeight - flickable.height);
+        if (top < flickable.contentY + margin) {
+            flickable.contentY = Math.max(0, top - margin);
+        } else if (bottom > flickable.contentY + flickable.height - margin) {
+            flickable.contentY = Math.min(maximum, bottom - flickable.height + margin);
+        }
+    }
+
     ColumnLayout {
         spacing: Theme.px(12)
-        width: root.availableWidth
+        width: root.availableWidth - Theme.px(20)
+        x: Theme.px(10)
 
         Label {
+            Layout.fillWidth: true
             font.bold: true
-            font.pixelSize: Theme.px(27)
-            text: qsTr("Share diagnostic logs")
+            font.pixelSize: Theme.px(24)
+            text: qsTr("Contact Technical Support")
         }
         Label {
             Layout.fillWidth: true
             color: Theme.secondaryText
-            text: qsTr("Open a draft in your mail client, review the message, and send it when you are ready.")
+            text: qsTr("Create an email draft with your diagnostic logs attached.")
             wrapMode: Text.WordWrap
         }
         Label {
-            font.bold: true
+            Layout.topMargin: Theme.px(3)
+            font.weight: Font.DemiBold
             text: qsTr("Customer Email *")
         }
-        TextField {
+        AppTextField {
             Accessible.name: qsTr("Customer Email, required")
             Layout.fillWidth: true
             inputMethodHints: Qt.ImhEmailCharactersOnly
-            placeholderText: qsTr("you@example.com")
+            placeholderText: qsTr("your.email@example.com")
             text: root.controller.customerEmail
 
+            onActiveFocusChanged: if (activeFocus) {
+                root._ensureVisible(this);
+            }
             onTextEdited: root.controller.customerEmail = text
         }
         Label {
             color: Theme.errorText
+            font.pixelSize: Theme.px(12)
             text: qsTr("Enter a valid email address.")
             visible: root.controller.customerEmail.length > 0 && !root.controller.validCustomerEmail
+        }
+        Label {
+            font.weight: Font.DemiBold
+            text: qsTr("Issue Description (optional)")
+        }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.px(78)
+            clip: true
+
+            TextArea {
+                id: issue
+                Accessible.name: qsTr("Issue Description")
+                color: Theme.text
+                font.pixelSize: Theme.baseFontSize
+                padding: Theme.px(12)
+                placeholderText: qsTr("Please describe the issue…")
+                placeholderTextColor: Theme.hintText
+                selectByMouse: true
+                text: root.controller.issueDescription
+                wrapMode: TextEdit.Wrap
+
+                onActiveFocusChanged: if (activeFocus) {
+                    root._ensureVisible(this);
+                }
+                onTextChanged: if (activeFocus) {
+                    root.controller.issueDescription = text;
+                }
+
+                background: Rectangle {
+                    border.color: issue.activeFocus ? Theme.accent : Theme.border
+                    border.width: issue.activeFocus ? Theme.px(2) : Theme.px(1)
+                    color: Theme.white
+                    radius: Theme.px(8)
+                }
+            }
         }
         Label {
             Layout.fillWidth: true
             color: Theme.secondaryText
             font.pixelSize: Theme.px(12)
-            text: qsTr("This is a contact address; your mail client controls the sender account.")
-            wrapMode: Text.WordWrap
-        }
-        Label {
-            font.bold: true
-            text: qsTr("Issue Description (optional)")
-        }
-        ScrollView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.px(88)
-
-            TextArea {
-                Accessible.name: qsTr("Issue Description")
-                placeholderText: qsTr("Describe what happened and when…")
-                text: root.controller.issueDescription
-                wrapMode: TextEdit.Wrap
-
-                onTextChanged: if (activeFocus)
-                    root.controller.issueDescription = text
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            color: Theme.infoBackground
-            implicitHeight: details.implicitHeight + 24
-            radius: Theme.px(10)
-
-            ColumnLayout {
-                id: details
-                anchors.fill: parent
-                anchors.margins: Theme.px(12)
-                spacing: Theme.px(6)
-
-                Label {
-                    Layout.fillWidth: true
-                    font.bold: true
-                    text: qsTr("SAMO · %1 · Firmware %2").arg(root.controller.serial).arg(root.controller.firmware)
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: root.controller.archiveName + "  ·  " + root.controller.archiveSize
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
-                }
-                Label {
-                    Layout.fillWidth: true
-                    color: Theme.secondaryText
-                    font.pixelSize: Theme.px(12)
-                    text: root.controller.archivePath
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
-                }
-            }
-        }
-        Label {
-            Layout.fillWidth: true
-            color: Theme.secondaryText
-            text: root.controller.supportRecipient ? qsTr("To: %1").arg(root.controller.supportRecipient) : qsTr("Support address is pending configuration. Save the ZIP and contact your SAMO representative.")
+            text: qsTr("SAMO  ·  %1  ·  Firmware %2").arg(root.controller.serial).arg(root.controller.firmware)
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }
-        GroupBox {
+        Label {
+            font.weight: Font.DemiBold
+            text: qsTr("Attachment")
+        }
+        SurfaceCard {
             Layout.fillWidth: true
-            title: qsTr("Log Use and Consent")
+            padding: Theme.px(12)
+            surfaceColor: Theme.infoBackground
 
-            contentItem: ColumnLayout {
-                spacing: Theme.px(8)
-
-                Label {
-                    Layout.fillWidth: true
-                    text: root.controller.privacyStatement
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                }
-                CheckBox {
-                    id: sharingConsent
-                    Accessible.name: text
-                    Layout.fillWidth: true
-                    checked: root.controller.sharingConsent
-                    enabled: root.controller.hasArchive && !root.controller.emailBusy && !root.controller.busy
-                    objectName: "sharingConsent"
-                    text: qsTr("I agree to share these logs solely for product troubleshooting.")
-
-                    onToggled: root.controller.sharingConsent = checked
-                }
+            Label {
+                Layout.fillWidth: true
+                font.weight: Font.DemiBold
+                text: root.controller.archiveName
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WrapAnywhere
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.secondaryText
+                font.pixelSize: Theme.px(12)
+                text: root.controller.archiveSize + "  ·  " + root.controller.archivePath
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WrapAnywhere
             }
         }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.px(8)
 
-            Button {
-                enabled: root.controller.validCustomerEmail && root.controller.hasArchive && root.controller.sharingConsent && !root.controller.emailBusy && !root.controller.busy
-                highlighted: true
-                objectName: "createEmailDraft"
-                text: root.controller.emailBusy ? qsTr("Opening draft…") : qsTr("Create Email Draft")
-
-                onClicked: root.controller.createEmailDraft()
-            }
-            Button {
-                enabled: root.controller.hasArchive && !root.controller.busy
-                text: qsTr("Copy Email Content")
-
-                onClicked: root.controller.copyEmailContent()
-            }
-            Button {
+            AppButton {
+                implicitHeight: Theme.px(36)
                 text: qsTr("Open Log Folder")
 
                 onClicked: root.controller.openLogFolder()
             }
-            Button {
+            AppButton {
                 enabled: root.controller.hasArchive && !root.controller.busy
+                implicitHeight: Theme.px(36)
                 text: qsTr("Save As")
 
                 onClicked: root.controller.saveAs()
+            }
+            AppButton {
+                enabled: root.controller.hasArchive && !root.controller.busy
+                implicitHeight: Theme.px(36)
+                text: qsTr("Copy Email Content")
+
+                onClicked: root.controller.copyEmailContent()
+            }
+        }
+        SurfaceCard {
+            Layout.fillWidth: true
+            outlined: false
+            padding: Theme.px(14)
+            surfaceColor: Theme.infoBackground
+
+            Label {
+                font.weight: Font.DemiBold
+                text: qsTr("Log Use and Consent")
+                width: parent.width
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.secondaryText
+                font.pixelSize: Theme.px(12)
+                text: root.controller.privacyStatement
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.WordWrap
+            }
+            AppCheckBox {
+                id: sharingConsent
+                Accessible.name: text
+                Layout.fillWidth: true
+                checked: root.controller.sharingConsent
+                enabled: root.controller.hasArchive && !root.controller.emailBusy && !root.controller.busy
+                objectName: "sharingConsent"
+                text: qsTr("I agree to share these logs solely for product troubleshooting.")
+                width: parent.width
+
+                onActiveFocusChanged: if (activeFocus) {
+                    root._ensureVisible(this);
+                }
+                onToggled: root.controller.sharingConsent = checked
             }
         }
         Label {
             Layout.fillWidth: true
             color: Theme.secondaryText
-            text: qsTr("For webmail or an unsupported mail client, copy the email content and attach the saved ZIP manually. Nothing is uploaded automatically.")
+            font.pixelSize: Theme.px(12)
+            text: root.controller.supportRecipient ? qsTr("To: %1").arg(root.controller.supportRecipient) : qsTr("Support address is pending configuration. Save the ZIP and contact your SAMO representative.")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+        }
+        Label {
+            Layout.fillWidth: true
+            color: Theme.secondaryText
+            font.pixelSize: Theme.px(12)
+            text: qsTr("Your mail client controls the sender account. For webmail, copy the content and attach the ZIP manually. Nothing is uploaded automatically.")
             wrapMode: Text.WordWrap
         }
     }

@@ -110,6 +110,21 @@ software rendering; development hosts use offscreen rendering.
 `--screenshot <file.png>` saves a screenshot and exits on hosts
 that support window capture, such as an Xvfb X11 session.
 
+## Interface and Windows desktop behavior
+
+The three pages follow the PRD reference layout: white background, bold title and
+version, chevron steps, a blue connection illustration, rounded controls, the
+collection checklist and the support form. Navigation and the application status
+bar stay visible while page content scrolls. Support consent scrolls into view
+when reached by keyboard; sharing remains disabled until the customer agrees.
+
+The native Windows title bar, system buttons and taskbar behavior are preserved.
+Window sizing uses the screen work area and native frame margins; compact layouts
+keep actions visible at 150% and 200% scale. Reduce motion stops instructional,
+status and progress animations. `--reduce-motion` enables it at startup, and
+`--smoke-compact` exercises the minimum-size layout in development smoke tests.
+See [the layout notes](docs/implementation/UI_LAYOUT.md) for reference mapping.
+
 ## Implementation
 
 - `qml/`: three pages, device selection, the left-rear vertical USB schematic,
