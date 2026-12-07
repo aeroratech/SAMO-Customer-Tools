@@ -10,6 +10,7 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QIcon>
+#include <QtGui/QScreen>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -60,6 +61,24 @@ static bool verifyWindowLayout(QQuickWindow* window, bool connectPage)
         }
     }
     if (connectPage) {
+        const auto pageArea = window->findChild<QQuickItem*>(QStringLiteral("pageArea"));
+        const QRectF viewport(pageArea->mapToScene(QPointF()), QSizeF(pageArea->width(), pageArea->height()));
+        for (const auto& name :
+             {QStringLiteral("connectTitle"), QStringLiteral("connectionInstruction"), QStringLiteral("deviceSelector"),
+              QStringLiteral("connectionStatus"), QStringLiteral("connectionActions")}) {
+            const auto item = window->findChild<QQuickItem*>(name);
+            if (!item) {
+                return false;
+            }
+            if (!item->isVisible()) {
+                continue;
+            }
+            const QRectF bounds(item->mapToScene(QPointF()), QSizeF(item->width(), item->height()));
+            if (bounds.isEmpty() || !viewport.adjusted(-1, -1, 1, 1).contains(bounds)) {
+                qCWarning(SmokeTestLog) << "Connection content requires scrolling" << name << bounds << viewport;
+                return false;
+            }
+        }
         const auto illustration = window->findChild<QQuickItem*>(QStringLiteral("connectionIllustration"));
         const auto title = window->findChild<QQuickItem*>(QStringLiteral("connectTitle"));
         const auto artwork = window->findChild<QQuickItem*>(QStringLiteral("connectionArtwork"));
@@ -140,6 +159,8 @@ int main(int argc, char** argv)
     parser.addOption(
         {QStringLiteral("smoke-compact"), QStringLiteral("Use the minimum window size during smoke testing.")});
     parser.addOption(
+        {QStringLiteral("smoke-maximized"), QStringLiteral("Use the screen work area during smoke testing.")});
+    parser.addOption(
         {QStringLiteral("smoke-test"), QStringLiteral("Check QML startup or run a bounded demo workflow, then exit.")});
     parser.addOption({QStringLiteral("smoke-start-delay-ms"),
                       QStringLiteral("Delay demo smoke startup to test slow CI runners."),
@@ -181,6 +202,11 @@ int main(int argc, char** argv)
         mainWindow->setProperty("reducedMotion", true);
     }
     WindowGeometry::install(mainWindow);
+    if (mainWindow && parser.isSet(QStringLiteral("smoke-maximized")) && mainWindow->screen()) {
+        // Use the available area even when a development display has no window manager.
+        mainWindow->setGeometry(mainWindow->screen()->availableGeometry());
+        mainWindow->showMaximized();
+    }
     controller.start();
     QTimer workflow;
     int workflowStep = 0;
@@ -192,6 +218,9 @@ int main(int argc, char** argv)
         }
         smokeFinished = true;
         workflow.stop();
+        if (exitCode == 0 && controller.page() == 0 && !verifyWindowLayout(mainWindow, true)) {
+            exitCode = 6;
+        }
         if (exitCode == 0 && parser.isSet(QStringLiteral("screenshot"))) {
             auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
             if (!window || !window->grabWindow().save(parser.value(QStringLiteral("screenshot")))) {

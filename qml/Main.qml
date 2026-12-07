@@ -301,7 +301,7 @@ ApplicationWindow {
 
         Item {
             Layout.fillWidth: true
-            implicitHeight: Theme.px(window._shortWindow ? 54 : AppController.page === 0 ? 72 : 56)
+            implicitHeight: Theme.px(window._shortWindow ? 48 : 56)
 
             RowLayout {
                 anchors.fill: parent
@@ -353,11 +353,11 @@ ApplicationWindow {
             implicitHeight: Theme.px(1)
         }
         StepIndicator {
-            Layout.bottomMargin: Theme.px(window._shortWindow ? 10 : AppController.page === 0 ? 18 : 14)
+            Layout.bottomMargin: Theme.px(window._shortWindow ? 8 : 12)
             Layout.fillWidth: true
             Layout.leftMargin: Theme.px(28)
             Layout.rightMargin: Theme.px(28)
-            Layout.topMargin: Theme.px(window._shortWindow ? 10 : AppController.page === 0 ? 18 : 15)
+            Layout.topMargin: Theme.px(window._shortWindow ? 8 : 12)
             currentStep: AppController.page
             detailed: AppController.page === 0
         }

@@ -38,6 +38,12 @@ system menu, minimize/maximize/close controls and normal taskbar behavior; do no
 replace them with an overlapping frameless caption. Constrain the outer window
 (including frame margins) to the current screen's available work area and adapt
 minimum size, header/footer spacing and navigation on small/high-DPI displays.
+The Connect page has no scroll area or scrollbars. Use compact heading and step
+spacing, and shrink the connection illustration to the remaining height so the
+instruction, device selector, connection status and recovery actions remain
+visible without scrolling. Validate 1920 x 1080, 2560 x 1440 and 3840 x 2160
+at 100%, 150% and 200% display scaling, in normal and maximized windows. Displays
+below 1080p are outside the current qualification scope.
 Keyboard focus must scroll the consent control into view. Use the default
 instructional, status and indeterminate-progress animations without exposing a
 motion setting in the customer interface. Modal messages must fit the client area

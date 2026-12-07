@@ -249,6 +249,15 @@ if(BUILD_TESTING)
     add_test(NAME samo-qml-startup
         COMMAND samo-customer-tools --smoke-test
     )
+
+    # The disconnected state must fit without scrolling.
+    add_test(NAME samo-qml-waiting-compact
+        COMMAND samo-customer-tools --smoke-test --smoke-compact
+    )
+    add_test(NAME samo-qml-waiting-maximized
+        COMMAND samo-customer-tools --smoke-test --smoke-maximized
+    )
+
     add_test(NAME samo-qml-workflow
         COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test
     )
@@ -278,6 +287,8 @@ if(BUILD_TESTING)
         samo-core
         samo-installed-workflow
         samo-qml-startup
+        samo-qml-waiting-compact
+        samo-qml-waiting-maximized
         samo-qml-workflow
         samo-qml-slow-workflow
         samo-qml-compact
@@ -300,6 +311,8 @@ if(BUILD_TESTING)
 
     set_tests_properties(
         samo-qml-startup
+        samo-qml-waiting-compact
+        samo-qml-waiting-maximized
         samo-qml-workflow
         samo-qml-slow-workflow
         samo-qml-compact

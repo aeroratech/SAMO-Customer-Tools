@@ -391,3 +391,31 @@ and hidden camera files, and empty directories are included in one ZIP. Required
 pull failure blocks completion and removes the partial workspace. A separate test
 profile retains coverage for optional diagnostic failures. These are host tests
 with synthetic fixtures, not hardware or Windows qualification results.
+
+## 2026-12-07: Connect page without scrolling
+
+Reproduced the status card extending beyond the page viewport in the compact
+layout. Replaced the Connect ScrollView with a height-constrained layout; the
+illustration yields height to the title, instruction, selector, status and
+recovery actions. Reduced heading and step-indicator vertical spacing. The
+Support page retains scrolling for its form and consent controls.
+
+Smoke checks now verify visible connection text and actions against the page
+viewport, including startup without a connected device. Added compact and
+maximized startup cases. The 13 host CTest cases passed. A separate Xvfb/xcb
+matrix exercised normal and maximized windows at each combination below:
+
+| Physical display | Display scaling | Connect layout checks |
+| --- | --- | --- |
+| 1920 x 1080 | 100%, 150%, 200% | 6 passed |
+| 2560 x 1440 | 100%, 150%, 200% | 6 passed |
+| 3840 x 2160 | 100%, 150%, 200% | 6 passed |
+
+All 18 processes passed viewport checks and screenshots were reviewed at the
+supported resolutions. Fractional-DPR screenshot allocation can round up by one
+physical pixel; viewport checks use logical coordinates. Linux startup shows the
+unsupported-platform recovery state, so these checks exercise a multiline status
+and recovery button without fabricating hardware success. They are host layout
+validation, not Windows taskbar/DPI or device qualification. Native Windows CTest
+runs exercise the same startup bounds assertions. Displays below 1080p are out
+of scope for the requested display matrix.
