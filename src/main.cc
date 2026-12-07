@@ -158,6 +158,8 @@ int main(int argc, char** argv)
         {QStringLiteral("smoke-workflow"), QStringLiteral("Exercise all three demo pages during smoke testing.")});
     parser.addOption(
         {QStringLiteral("smoke-compact"), QStringLiteral("Use the minimum window size during smoke testing.")});
+    parser.addOption({QStringLiteral("smoke-qualified-display"),
+                      QStringLiteral("Run display qualification only on physical screens of at least 1920 x 1080.")});
     parser.addOption(
         {QStringLiteral("smoke-maximized"), QStringLiteral("Use the screen work area during smoke testing.")});
     parser.addOption(
@@ -169,6 +171,19 @@ int main(int argc, char** argv)
                       QStringLiteral("path")});
     parser.process(app);
     qInstallMessageHandler(localLog);
+    if (parser.isSet(QStringLiteral("smoke-qualified-display"))) {
+        if (!parser.isSet(QStringLiteral("smoke-test")) || !app.primaryScreen()) {
+            return 3;
+        }
+        const auto screen = app.primaryScreen();
+        const auto physicalSize = screen->size() * screen->devicePixelRatio();
+        qCInfo(SmokeTestLog) << "Display qualification screen" << physicalSize << "logical size" << screen->size()
+                             << "device pixel ratio" << screen->devicePixelRatio();
+        if (physicalSize.width() < 1920 || physicalSize.height() < 1080) {
+            qCInfo(SmokeTestLog) << "Skipping display qualification: physical display is below the 1080p minimum";
+            return 77;
+        }
+    }
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     std::unique_ptr<QTemporaryDir> smokeOutput;
     if (parser.isSet(QStringLiteral("smoke-workflow"))) {

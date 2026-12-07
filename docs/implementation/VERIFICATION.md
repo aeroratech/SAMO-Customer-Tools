@@ -419,3 +419,26 @@ and recovery button without fabricating hardware success. They are host layout
 validation, not Windows taskbar/DPI or device qualification. Native Windows CTest
 runs exercise the same startup bounds assertions. Displays below 1080p are out
 of scope for the requested display matrix.
+
+## 2026-12-07: High-DPI CI screen qualification
+
+The Windows run 47734240568 passed 12 of 13 tests. Its 200% compact demo case
+failed the connection bounds assertion: the status card ended at logical y=283,
+while the page viewport ended at y=246 and was only 148 logical pixels high.
+This runner display does not represent the supported 1080p-and-above matrix.
+
+Scaled display cases now check physical screen dimensions before running their
+workflow. A display below 1920 x 1080 returns 77, which CTest reports as skipped.
+The qualification log records physical size, logical size and device pixel ratio.
+This guard applies only to the explicitly marked display tests; production
+startup and the other workflow/bounds assertions are unchanged. Supported 1080p
+screens remain eligible at 200% even though their logical desktop is smaller.
+
+Host verification: 11 CTest cases passed and two display cases were explicitly
+skipped on the default undersized offscreen screen. An Xvfb/xcb reproduction at
+1024 x 660 and 200% still fails the original bounds assertion without the guard
+(exit 6), and correctly skips with qualification enabled (exit 77). The same
+qualified demo workflows completed at 1920 x 1080, 2560 x 1440 and 3840 x 2160,
+each at 100%, 150% and 200% (nine passed, none skipped). These host results do not
+replace native Windows display qualification. PRD acceptance criteria record
+the supported matrix and explicitly exclude lower resolutions.

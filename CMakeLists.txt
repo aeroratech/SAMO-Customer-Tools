@@ -268,10 +268,10 @@ if(BUILD_TESTING)
         COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact
     )
     add_test(NAME samo-qml-scaled-compact
-        COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact
+        COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact --smoke-qualified-display
     )
     add_test(NAME samo-qml-scaled-compact-200
-        COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact
+        COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --smoke-compact --smoke-qualified-display
     )
     add_test(NAME samo-qml-reduced-motion
         COMMAND samo-customer-tools --demo --smoke-workflow --smoke-test --reduce-motion
@@ -298,6 +298,14 @@ if(BUILD_TESTING)
         PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=${SAMO_TEST_PLATFORM};QT_QUICK_BACKEND=software"
             TIMEOUT 30
+    )
+
+    # A low-resolution CI desktop is not evidence for supported high-DPI displays.
+    # Report out-of-scope screens as skipped rather than passing their layout checks.
+    set_tests_properties(samo-qml-scaled-compact samo-qml-scaled-compact-200
+        PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS display-qualification
     )
 
     set_tests_properties(samo-qml-scaled-compact

@@ -43,7 +43,13 @@ spacing, and shrink the connection illustration to the remaining height so the
 instruction, device selector, connection status and recovery actions remain
 visible without scrolling. Validate 1920 x 1080, 2560 x 1440 and 3840 x 2160
 at 100%, 150% and 200% display scaling, in normal and maximized windows. Displays
-below 1080p are outside the current qualification scope.
+below 1080p are outside the current qualification scope. Evaluate physical screen
+resolution separately from logical window size: 1920 x 1080 at 200% scaling is
+supported even though its logical desktop is approximately 960 x 540. Windows
+caption, frame and taskbar space must be deducted from the usable client area.
+High-DPI qualification on an undersized test desktop must be reported as skipped,
+not as a successful supported-display check. A CI skip does not replace the
+required 1080p, 2K and 4K acceptance checks.
 Keyboard focus must scroll the consent control into view. Use the default
 instructional, status and indeterminate-progress animations without exposing a
 motion setting in the customer interface. Modal messages must fit the client area
@@ -500,7 +506,7 @@ Work incrementally. Build and run tests at each checkpoint; do not implement all
 | A05 | Composite device with UVC | ADB works after driver installation; UVC still works |
 | A06 | Wrong VID/PID or product; multiple devices | Reject unsupported device; require unambiguous selection |
 | A07 | ADB unauthorized/offline | Specific message, Next disabled, retry available |
-| A08 | Verified SAMO | Show correct serial, product and firmware; Next enabled |
+| A08 | Verified SAMO | Show the actual ADB serial without redundant product or firmware fields; Next enabled |
 | A09 | Log collection offline | Approved logs copied, progress accurate, UI responsive |
 | A10 | Required/optional log missing | Required failure blocks; optional failure recorded as warning |
 | A11 | USB disconnect mid-pull/cancel/retry | Safe cancellation; retry targets same device only |
@@ -511,7 +517,7 @@ Work incrementally. Build and run tests at each checkpoint; do not implement all
 | A16 | No client, canceled draft, oversize ZIP | Clear manual fallback; ZIP retained; no claim of sending |
 | A17 | Save As/Open Log Folder | Correct local file available to customer |
 | A18 | Privacy and security | No automatic transmission, no unapproved files, no device writes |
-| A19 | UI at different scaling and sizes | No clipped controls; accessible focus; correct left-rear vertical USB schematic |
+| A19 | 1080p, 2K and 4K at 100%, 150% and 200% scaling | Normal and maximized Connect pages show instructions, device selection, waiting/connected/error status and available actions without scrollbars or clipping; compact title and step spacing; lower resolutions excluded; accessible focus and correct left-rear vertical USB schematic |
 | A20 | Fresh install/uninstall | No missing DLLs; no unintended removal of customer archives or other drivers |
 | A21 | Support page opens with a verified archive | Full log-use declaration visible; consent unchecked; sharing action disabled |
 | A22 | Customer agrees, declines or calls sharing directly without agreement | Only explicit agreement permits app-initiated sharing; backend blocks attempts without consent; checking consent alone sends nothing |
