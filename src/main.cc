@@ -93,12 +93,36 @@ static bool verifyWindowLayout(QQuickWindow* window, bool connectPage)
         }
     } else {
         const auto pageArea = window->findChild<QQuickItem*>(QStringLiteral("pageArea"));
-        const auto progress = window->findChild<QQuickItem*>(QStringLiteral("collectionProgress"));
-        if (window->height() >= 700 && pageArea->property("currentIndex").toInt() == 1 && progress) {
+        const auto screenSize =
+            window->screen() ? window->screen()->size() * window->screen()->devicePixelRatio() : QSize();
+        const bool qualifiedDisplay = screenSize.width() >= 1920 && screenSize.height() >= 1080;
+        if ((window->height() >= 700 || qualifiedDisplay) && pageArea->property("currentIndex").toInt() == 1) {
             const QRectF viewport(pageArea->mapToScene(QPointF()), QSizeF(pageArea->width(), pageArea->height()));
-            const QRectF bounds(progress->mapToScene(QPointF()), QSizeF(progress->width(), progress->height()));
-            if (!viewport.contains(bounds)) {
-                qCWarning(SmokeTestLog) << "Collection progress outside viewport" << bounds << viewport;
+            for (const auto& name : {QStringLiteral("collectionTitle"), QStringLiteral("collectionStages"),
+                                     QStringLiteral("collectionProgress"), QStringLiteral("collectionArchive")}) {
+                const auto item = window->findChild<QQuickItem*>(name);
+                if (!item) {
+                    return false;
+                }
+                if (!item->isVisible()) {
+                    continue;
+                }
+                const QRectF bounds(item->mapToScene(QPointF()), QSizeF(item->width(), item->height()));
+                if (bounds.isEmpty() || !viewport.adjusted(-1, -1, 1, 1).contains(bounds)) {
+                    qCWarning(SmokeTestLog) << "Collection content outside viewport" << name << bounds << viewport;
+                    return false;
+                }
+            }
+        }
+        if (pageArea->property("currentIndex").toInt() == 2) {
+            const auto support = window->findChild<QQuickItem*>(QStringLiteral("supportPage"));
+            const auto scrollBar = window->findChild<QQuickItem*>(QStringLiteral("supportScrollBar"));
+            if (!support || !scrollBar) {
+                return false;
+            }
+            if (support->property("contentHeight").toReal() <= support->property("availableHeight").toReal() &&
+                scrollBar->isVisible()) {
+                qCWarning(SmokeTestLog) << "Support scrollbar visible when content fits";
                 return false;
             }
         }
@@ -264,6 +288,10 @@ int main(int argc, char** argv)
                 controller.collectLogs();
                 workflowStep = 1;
             } else if (workflowStep == 1 && controller.busy()) {
+                if (!verifyWindowLayout(mainWindow, false)) {
+                    finishSmoke(6);
+                    return;
+                }
                 const auto root = engine.rootObjects().first();
                 if (root->property("reducedMotion").toBool()) {
                     const auto sweep = root->findChild<QObject*>(QStringLiteral("progressSweep"));

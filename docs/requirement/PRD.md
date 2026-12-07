@@ -105,6 +105,14 @@ Animate the plug moving toward the port and a subtle blue pulse along the cable 
 
 Start collection when the customer presses `Collect Logs` (not automatically on entry). Display current operation, completed/total tasks, progress, cancel and retry. Use indeterminate progress for operations without trustworthy byte totals; never fake a byte-level percentage.
 
+The Collect Logs page must not require scrolling on the supported display matrix.
+Keep the original four step names, current operation, task count, progress and
+completed archive summary inside the page viewport. Use smaller spacing and card
+padding when vertical space is limited; omit redundant introductory/help text in
+that compact layout. Keep the archive filename and size visible, elide long paths
+instead of expanding the page, and expose the full path through a tooltip and
+`Open Log Folder`. Navigation and actions remain fixed outside the page.
+
 - Collect only approved diagnostic files and commands, using the selected ADB serial for every request.
 - Store each collection in a unique temporary workspace; record per-item outcomes.
 - Required item failures block normal completion and offer retry; optional item failures produce `Completed with warnings` and a manifest.
@@ -129,6 +137,14 @@ Fields: required `Customer Email`, optional `Issue Description`, read-only devic
 - Consent applies only to the current archive and device. Clear it before every new collection/retry and when a different device invalidates the archive. Do not persist consent across application sessions or silently reuse it for another archive.
 - Checking consent must not initiate transmission. The existing sharing mechanism opens a draft with the ZIP attachment; the customer still reviews and sends it in the mail client. A future app-managed upload must enforce this same gate and requires a separately specified destination/API.
 - Local collection, `Open Log Folder`, `Save As`, `Back` and `Finish` remain available without sharing consent. Declining consent must not delete the archive or prevent local export. Manual sharing outside the app remains under the customer's control.
+
+The Support form may scroll when its fields, attachment and consent declaration
+exceed the available height. Show its vertical scrollbar only when needed; do not
+reserve a permanently visible scrollbar when the full form fits. Keep horizontal
+scrolling disabled. Keyboard focus must bring the email field, issue field and
+consent control into view. Keep Back, Finish and Create Email Draft visible in the
+fixed footer while the form scrolls; never hide the consent declaration to save
+space.
 
 Actions: `Create Email Draft`, `Open Log Folder`, `Save As`, `Copy Email Content`, `Back`, `Finish`. Use Simple MAPI with a compatible client, opening a compose window with the ZIP attachment and letting the customer confirm/send. Never report mail sent just because a compose window opened. If unavailable or rejected, keep the ZIP and provide manual sending instructions (including for webmail); a `mailto:` link alone cannot reliably attach a local file.
 
@@ -517,7 +533,7 @@ Work incrementally. Build and run tests at each checkpoint; do not implement all
 | A16 | No client, canceled draft, oversize ZIP | Clear manual fallback; ZIP retained; no claim of sending |
 | A17 | Save As/Open Log Folder | Correct local file available to customer |
 | A18 | Privacy and security | No automatic transmission, no unapproved files, no device writes |
-| A19 | 1080p, 2K and 4K at 100%, 150% and 200% scaling | Normal and maximized Connect pages show instructions, device selection, waiting/connected/error status and available actions without scrollbars or clipping; compact title and step spacing; lower resolutions excluded; accessible focus and correct left-rear vertical USB schematic |
+| A19 | 1080p, 2K and 4K at 100%, 150% and 200% scaling | Normal and maximized Connect and Collect Logs pages keep critical content visible without scrollbars or clipping; Support scrolls only as needed with accessible consent focus and a fixed action footer; compact title and step spacing; lower resolutions excluded; correct left-rear vertical USB schematic |
 | A20 | Fresh install/uninstall | No missing DLLs; no unintended removal of customer archives or other drivers |
 | A21 | Support page opens with a verified archive | Full log-use declaration visible; consent unchecked; sharing action disabled |
 | A22 | Customer agrees, declines or calls sharing directly without agreement | Only explicit agreement permits app-initiated sharing; backend blocks attempts without consent; checking consent alone sends nothing |

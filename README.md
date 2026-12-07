@@ -133,8 +133,9 @@ that support window capture, such as an Xvfb X11 session.
 The three pages follow the PRD reference layout: white background, bold title and
 version, chevron steps, a blue connection illustration, rounded controls, the
 collection checklist and the support form. Navigation and the application status
-bar stay visible while page content scrolls. Support consent scrolls into view
-when reached by keyboard; sharing remains disabled until the customer agrees.
+bar stay visible. Connect and Collect Logs use compact layouts without page
+scrollbars. The Support form scrolls only when needed, and consent scrolls into
+view when reached by keyboard; sharing remains disabled until the customer agrees.
 
 The native Windows title bar, system buttons and taskbar behavior are preserved.
 Window sizing uses the screen work area and native frame margins; compact layouts

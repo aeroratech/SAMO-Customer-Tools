@@ -442,3 +442,31 @@ qualified demo workflows completed at 1920 x 1080, 2560 x 1440 and 3840 x 2160,
 each at 100%, 150% and 200% (nine passed, none skipped). These host results do not
 replace native Windows display qualification. PRD acceptance criteria record
 the supported matrix and explicitly exclude lower resolutions.
+
+## 2026-12-07: Collect Logs and Support scrolling review
+
+Strengthening the collection bounds checks reproduced a second issue at 1080p
+and 200%: the progress area ended outside the page viewport. Collect Logs now
+uses a fixed layout with compact checklist spacing/padding for short viewports.
+The original stage labels, live progress and archive summary remain visible.
+Redundant help text and the separate path line are omitted in the compact
+layout; the full path remains available through the archive tooltip and folder
+action. Long output names/paths are elided rather than growing the page.
+
+Support previously forced its vertical scrollbar on. It now exposes scrolling
+only when form content exceeds the viewport, retaining keyboard-driven consent
+visibility and the fixed navigation/action footer. The consent declaration is
+preserved. Smoke checks verify collection bounds during collection and after
+completion, and verify that a fitting Support form has no visible scrollbar.
+
+Host checks: all 18 combinations of 1080p/2K/4K, 100%/150%/200% scaling and
+normal/maximized windows completed the three-page workflow. This includes
+collection viewport bounds, Support consent focus and sharing enable/revoke.
+The host CTest suite had 11 passed and two low-resolution display cases skipped;
+the installed and QML workflows passed again after the final scrollbar change.
+PRD sections 2.2/2.3 and acceptance A19 specify the intended behavior.
+
+The preceding Windows fix was verified in run 47735304936: the runner reported
+approximately 1024 x 768 physical pixels, both scaled display cases were skipped,
+and the workflow succeeded with v1.0.23 installer and portable artifacts. This
+result predates the additional Collect Logs/Support UI changes above.

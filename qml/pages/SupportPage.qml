@@ -9,8 +9,11 @@ ScrollView {
     required property var controller
 
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-    ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+    ScrollBar.vertical.objectName: "supportScrollBar"
+    ScrollBar.vertical.policy: ScrollBar.AsNeeded
+    ScrollBar.vertical.visible: contentHeight > availableHeight
     clip: true
+    objectName: "supportPage"
     contentWidth: availableWidth
 
     function _ensureVisible(item) {
